@@ -10,6 +10,12 @@ Needs Android 9 (API 28) or newer.
 ## What it does
 
 - Notes with a deadline, filters (open, completed, all, important), sorting, drag to reorder, links in the text.
+- Tags on notes, picked from the tags your notes already have. Filter the list by several tags, or invert the filter to
+  hide them. Notes tagged Idea have their own Ideas view.
+- Markdown in the description: headings, lists and task lists, tables, quotes, code, bold, italic and strikethrough.
+- Pictures in a note. Paste one into the description from the clipboard or the keyboard, it is shrunk and kept with the
+  note (encrypted and synced like the text), the text only names it, `![img01.png](img01.png)`. Pictures from the web
+  (`![alt](https://...)`) show too.
 - First start: use the app on this device only, or connect your own Firebase project (also later in Settings).
 - Account with email verification; the notes on a device belong to one account.
 - Encrypted sync (ChaCha20-Poly1305, the same format as the desktop app, see `../core/crypto/`). The key is created on the
@@ -36,7 +42,8 @@ The app asks for two values of your Firebase project, on first start or in Setti
 The project needs:
 
 1. Authentication, Sign-in method: Email/Password enabled.
-2. A Firestore database with the rules from `../core/firebase/firestore.rules` published.
+2. A Firestore database with the rules from `../core/firebase/firestore.rules` published. Publish them again when they
+   change: notes with pictures need the current rules, older ones refuse notes that big.
 
 Use the same project on the desktop app and all your phones. The quickest way to add a device: on one that already
 syncs, Settings, Show key shows a QR code with the whole setup (the project and the encryption key,
