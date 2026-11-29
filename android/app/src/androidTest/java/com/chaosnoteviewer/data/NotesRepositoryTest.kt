@@ -118,6 +118,16 @@ class NotesRepositoryTest {
         assertTrue(row.dirty)
     }
 
+    @Test fun anEditDropsThePicturesTheTextNoLongerNames() = runTest {
+        val png = "data:image/png;base64,iVBORw0KGgo="
+        val n = repo.add("a", "![img01.png](img01.png)\n![img02.png](img02.png)")
+        repo.setImages(n.id, mapOf("img01.png" to png, "img02.png" to png))
+        repo.update(n.id, "a", "![img02.png](img02.png) and text", null)
+        assertEquals(mapOf("img02.png" to png), repo.imagesOf(n.id))
+        repo.update(n.id, "b", "![img02.png](img02.png) still", null)
+        assertEquals("an edit that keeps the name keeps the picture", mapOf("img02.png" to png), repo.imagesOf(n.id))
+    }
+
     @Test fun picturesAreKeptButNotInTheList() = runTest {
         val png = "data:image/png;base64,iVBORw0KGgo="
         val n = repo.add("a", "![img01.png](img01.png)")

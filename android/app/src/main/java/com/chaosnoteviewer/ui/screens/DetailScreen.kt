@@ -40,6 +40,9 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.foundation.layout.Row
 import androidx.compose.material3.TextButton
 import com.chaosnoteviewer.ui.linkify
+import com.chaosnoteviewer.ui.NotePicture
+import com.chaosnoteviewer.ui.NoteText
+import com.chaosnoteviewer.data.NoteFields
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -114,9 +117,15 @@ fun DetailScreen(vm: NotesViewModel, syncVm: SyncViewModel, noteId: String, onBa
                 Spacer(Modifier.height(8.dp))
                 DueDate(n.dueDate, NoteQuery.isOverdue(n, NoteQuery.startOfToday()), MaterialTheme.typography.bodyMedium)
             }
-            if (n.description.isNotEmpty()) {
-                Spacer(Modifier.height(16.dp))
-                Text(linkify(n.description, link), style = MaterialTheme.typography.bodyLarge)
+            // text and pictures (![img01.png](img01.png) names one of the note's own, see NoteText); observe() gives
+            // the whole row, pictures included
+            val parts = remember(n.description, n.images) { NoteText.split(n.description, NoteFields.parseImages(n.images)) }
+            for (part in parts) {
+                Spacer(Modifier.height(if (part === parts.first()) 16.dp else 8.dp))
+                when (part) {
+                    is NoteText.Part.Text -> Text(linkify(part.text, link), style = MaterialTheme.typography.bodyLarge)
+                    is NoteText.Part.Picture -> NotePicture(part.alt, part.url)
+                }
             }
             Spacer(Modifier.height(24.dp))
             Text(

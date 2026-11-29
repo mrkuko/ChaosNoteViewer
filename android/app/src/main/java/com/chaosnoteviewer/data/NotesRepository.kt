@@ -51,8 +51,14 @@ class NotesRepository(
             note
         }
 
-    suspend fun update(id: String, title: String, description: String, dueDate: Long?) =
-        notes.updateText(id, title, description, dueDate, now())
+    // A picture whose ![name](name) is gone from the text goes with it, like on desktop (ImagePaste.used).
+    suspend fun update(id: String, title: String, description: String, dueDate: Long?) = db.withTransaction {
+        val t = now()
+        notes.updateText(id, title, description, dueDate, t)
+        val images = imagesOf(id)
+        val used = images.filterKeys { description.contains("]($it)") }
+        if (used.size != images.size) notes.setImages(id, NoteFields.imagesJson(used), t)
+    }
 
     suspend fun setCompleted(id: String, completed: Boolean) =
         notes.setCompleted(id, completed, now())

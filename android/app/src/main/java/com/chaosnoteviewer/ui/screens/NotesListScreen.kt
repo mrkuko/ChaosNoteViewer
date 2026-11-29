@@ -70,6 +70,7 @@ import com.chaosnoteviewer.ui.SyncViewModel
 import com.chaosnoteviewer.sync.KeyPhase
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.foundation.layout.size
+import com.chaosnoteviewer.ui.NoteText
 import com.chaosnoteviewer.ui.linkify
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
@@ -390,6 +391,8 @@ internal fun NoteRow(
     handle: (@Composable () -> Unit)?,
 ) {
     val link = MaterialTheme.colorScheme.primary
+    // the description without its pictures (NoteText), a row shows text only
+    val text = remember(note.description) { NoteText.withoutImages(note.description).trim() }
     ListItem(
         modifier = Modifier.clickable(onClick = onOpen).alpha(if (note.completed) 0.55f else 1f),
         colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surface),
@@ -401,7 +404,7 @@ internal fun NoteRow(
                 overflow = TextOverflow.Ellipsis,
             )
         },
-        supportingContent = if (note.description.isEmpty() && note.dueDate == null && !missing) null else {
+        supportingContent = if (text.isEmpty() && note.dueDate == null && !missing) null else {
             {
                 Column {
                     if (missing)
@@ -413,8 +416,8 @@ internal fun NoteRow(
                                 style = MaterialTheme.typography.bodySmall,
                             )
                         }
-                    if (note.description.isNotEmpty())
-                        Text(linkify(note.description, link), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    if (text.isNotEmpty())
+                        Text(linkify(text, link), maxLines = 2, overflow = TextOverflow.Ellipsis)
                     if (note.dueDate != null)
                         Box(Modifier.padding(top = 4.dp)) {
                             DueDate(note.dueDate, NoteQuery.isOverdue(note, startOfToday))

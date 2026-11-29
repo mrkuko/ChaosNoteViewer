@@ -17,6 +17,7 @@ import com.chaosnoteviewer.R
 import com.chaosnoteviewer.data.NoteEntity
 import com.chaosnoteviewer.data.NoteFilter
 import com.chaosnoteviewer.data.NoteQuery
+import com.chaosnoteviewer.ui.NoteText
 
 // The reminders of the app: one notification for every note that is due today or overdue, like a message from a
 // social app (the note title, a line of its text, when it is due), all in one group. They only show what the user
@@ -95,7 +96,9 @@ object Notifications {
 
         for (note in notes) {
             val line = ReminderText.deadline(note, startOfToday)
-            val text = ReminderText.firstLine(note.description)
+            // pictures (![img01.png](img01.png)) are no text for a notification
+            val description = NoteText.withoutImages(note.description).trim()
+            val text = ReminderText.firstLine(description)
             val builder = NotificationCompat.Builder(context, CHANNEL_DEADLINES)
                 .setSmallIcon(R.drawable.ic_stat_notes)
                 .setContentTitle(note.title)
@@ -108,7 +111,7 @@ object Notifications {
                 .setCategory(NotificationCompat.CATEGORY_REMINDER)
                 .setShowWhen(false)
             if (text.isNotEmpty()) builder.setSubText(line)
-            if (note.description.isNotBlank()) builder.setStyle(NotificationCompat.BigTextStyle().bigText(note.description.trim()))
+            if (description.isNotEmpty()) builder.setStyle(NotificationCompat.BigTextStyle().bigText(description))
             manager.notify(ReminderText.notificationId(note.id), builder.build())
         }
 
