@@ -39,13 +39,32 @@ import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.remember
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import android.net.Uri
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.content.MediaType
+import androidx.compose.foundation.content.consume
+import androidx.compose.foundation.content.contentReceiver
+import androidx.compose.foundation.content.hasMediaType
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.TextRange
+import com.chaosnoteviewer.data.ImagePaste
+import com.chaosnoteviewer.ui.PictureEncoder
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 // noteId == null: a new note, with the deadline preset to [initialDue] (from the calendar) when given
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
 fun EditScreen(vm: NotesViewModel, noteId: String?, onDone: () -> Unit, initialDue: Long? = null) {
     var title by rememberSaveable { mutableStateOf("") }
-    var description by rememberSaveable { mutableStateOf("") }
+    // a TextFieldState, so the field can take pictures (contentReceiver below); saved with the screen like the rest
+    val description = rememberTextFieldState()
     var dueDate by rememberSaveable { mutableStateOf(if (noteId == null) initialDue else null) }     // local midnight
     var loaded by rememberSaveable { mutableStateOf(noteId == null) }
     var picking by rememberSaveable { mutableStateOf(false) }
@@ -55,21 +74,65 @@ fun EditScreen(vm: NotesViewModel, noteId: String?, onDone: () -> Unit, initialD
     val tags = remember(tagsJson) { NoteFields.parseTags(tagsJson) }
     var typedTag by rememberSaveable { mutableStateOf("") }
     val known by vm.knownTags.collectAsStateWithLifecycle()
+    // the pictures: the note's own (read once, not part of the saved screen state) and the ones pasted here (kept by
+    // the view model until Save). Both count for the next name and the size of the note.
+    var started by rememberSaveable { mutableStateOf(false) }
+    var ownImages by remember { mutableStateOf(emptyMap<String, String>()) }
+    val pasted by vm.pasted.collectAsStateWithLifecycle()
+    var pasteNotice by remember { mutableStateOf("") }
+    val scope = rememberCoroutineScope()
+    val context = LocalContext.current
 
     LaunchedEffect(noteId) {
+        if (!started) {
+            vm.startEditing()
+            started = true
+        }
+        if (noteId != null) ownImages = vm.imagesOf(noteId)
         if (!loaded && noteId != null) {
             vm.get(noteId)?.let {
-                title = it.title; description = it.description; dueDate = it.dueDate
+                title = it.title; description.setTextAndPlaceCursorAtEnd(it.description); dueDate = it.dueDate
                 starred = it.starred; tagsJson = it.tags
             }
             loaded = true
         }
     }
+    LaunchedEffect(pasteNotice) {
+        if (pasteNotice.isNotEmpty() && !pasteNotice.endsWith("…")) { delay(5_000); pasteNotice = "" }
+    }
+
+    // A picture from the clipboard or the keyboard: shrunk and encoded off the main thread (PictureEncoder), then
+    // kept under the next free name and named in the text where the cursor is (ImagePaste, like on desktop).
+    fun pastePicture(uri: Uri) = scope.launch {
+        pasteNotice = "Adding the picture…"
+        val url = withContext(Dispatchers.Default) {
+            runCatching { PictureEncoder.read(context, uri)?.let { PictureEncoder.dataUrl(it) } }.getOrNull()
+        }
+        if (url == null) {
+            pasteNotice = "The picture could not be added (too large or unreadable)."
+            return@launch
+        }
+        val all = ownImages + vm.pasted.value
+        val name = ImagePaste.nextName(all, url)
+        if (!ImagePaste.fits(description.text.toString(), all, name, url)) {
+            pasteNotice = "The note is too large for another picture."
+            return@launch
+        }
+        vm.addPasted(name, url)
+        description.edit {
+            val start = selection.min
+            val end = selection.max
+            val piece = ImagePaste.snippet(toString(), start, end, name)
+            replace(start, end, piece)
+            selection = TextRange(start + piece.length)
+        }
+        pasteNotice = ""
+    }
 
     fun save() {
         // a tag name still in the field is added too (an invalid one is left out)
         val finalTags = Tags.add(tags, typedTag, known) ?: tags
-        vm.save(noteId, title.trim(), description.trim(), dueDate, starred, finalTags)
+        vm.save(noteId, title.trim(), description.text.toString().trim(), dueDate, starred, finalTags, pasted)
         onDone()
     }
 
@@ -103,12 +166,22 @@ fun EditScreen(vm: NotesViewModel, noteId: String?, onDone: () -> Unit, initialD
                 modifier = Modifier.fillMaxWidth(),
             )
             OutlinedTextField(
-                value = description,
-                onValueChange = { description = it },
+                state = description,
                 label = { Text("Description") },
-                minLines = 4,
+                lineLimits = TextFieldLineLimits.MultiLine(minHeightInLines = 4),
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
-                modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
+                supportingText = if (pasteNotice.isEmpty()) null else { { Text(pasteNotice) } },
+                isError = pasteNotice.isNotEmpty() && !pasteNotice.endsWith("…"),
+                modifier = Modifier.fillMaxWidth().padding(top = 12.dp)
+                    // pictures pasted from the clipboard or sent by the keyboard; text goes on as normal text
+                    .contentReceiver { content ->
+                        if (!content.hasMediaType(MediaType.Image)) content
+                        else content.consume { item ->
+                            val uri = item.uri
+                            if (uri != null) pastePicture(uri)
+                            uri != null
+                        }
+                    },
             )
             TagEditor(
                 tags = tags,

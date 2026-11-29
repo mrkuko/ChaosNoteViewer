@@ -217,12 +217,23 @@ class NotesViewModel(
     // Drag result: the note shown at row [from] of [visible] was dropped at row [to].
     fun move(visible: List<NoteEntity>, from: Int, to: Int) = viewModelScope.launch { repo.move(visible, from, to) }
 
-    // id == null: new note. dueDate: local midnight, null = none.
-    fun save(id: String?, title: String, description: String, dueDate: Long?, starred: Boolean, tags: List<String>) =
-        viewModelScope.launch {
-            if (id == null) repo.add(title, description, dueDate, starred, tags)
-            else repo.update(id, title, description, dueDate, starred, tags)
-        }
+    // id == null: new note. dueDate: local midnight, null = none. pasted: pictures pasted in the editor.
+    fun save(
+        id: String?, title: String, description: String, dueDate: Long?, starred: Boolean, tags: List<String>,
+        pasted: Map<String, String> = emptyMap(),
+    ) = viewModelScope.launch {
+        if (id == null) repo.add(title, description, dueDate, starred, tags, pasted)
+        else repo.update(id, title, description, dueDate, starred, tags, pasted)
+    }
+
+    suspend fun imagesOf(id: String) = repo.imagesOf(id)
+
+    // Pictures pasted in the editor and not saved yet. Here and not in the editor's saved state: a picture can be
+    // a few hundred KB, more than Android keeps for a screen. startEditing() empties it for every new editor.
+    private val pastedPictures = MutableStateFlow<Map<String, String>>(emptyMap())
+    val pasted: StateFlow<Map<String, String>> = pastedPictures.asStateFlow()
+    fun startEditing() { pastedPictures.value = emptyMap() }
+    fun addPasted(name: String, dataUrl: String) = pastedPictures.update { it + (name to dataUrl) }
 
     // every tag the notes carry plus the built-in Idea (Tags.known), for the tag editor
     val knownTags: StateFlow<List<String>> = repo.alive.map { Tags.known(it) }

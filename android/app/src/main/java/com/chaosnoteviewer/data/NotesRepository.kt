@@ -38,6 +38,8 @@ class NotesRepository(
         dueDate: Long? = null,
         starred: Boolean = false,
         tags: List<String> = emptyList(),
+        // pictures pasted in the editor; the ones the text doesn't name are left out
+        images: Map<String, String> = emptyMap(),
     ): NoteEntity =
         db.withTransaction {
             val t = now()
@@ -49,6 +51,7 @@ class NotesRepository(
                 description = description,
                 starred = starred,
                 tags = NoteFields.tagsJson(tags),
+                images = NoteFields.imagesJson(ImagePaste.used(description, images)),
                 position = notes.nextPosition(),
                 dueDate = dueDate,
                 createdAt = t,
@@ -60,7 +63,7 @@ class NotesRepository(
         }
 
     // A picture whose ![name](name) is gone from the text goes with it, like on desktop (ImagePaste.used).
-    // starred and tags: null = left as they are.
+    // starred and tags: null = left as they are. added: pictures pasted in the editor, joined to the note's own.
     suspend fun update(
         id: String,
         title: String,
@@ -68,14 +71,15 @@ class NotesRepository(
         dueDate: Long?,
         starred: Boolean? = null,
         tags: List<String>? = null,
+        added: Map<String, String> = emptyMap(),
     ) = db.withTransaction {
         val t = now()
         notes.updateText(id, title, description, dueDate, t)
         if (starred != null) notes.setStarred(id, starred, t)
         if (tags != null) notes.setTags(id, NoteFields.tagsJson(tags), t)
         val images = imagesOf(id)
-        val used = images.filterKeys { description.contains("]($it)") }
-        if (used.size != images.size) notes.setImages(id, NoteFields.imagesJson(used), t)
+        val used = ImagePaste.used(description, images + added)
+        if (used != images) notes.setImages(id, NoteFields.imagesJson(used), t)
     }
 
     suspend fun setCompleted(id: String, completed: Boolean) =

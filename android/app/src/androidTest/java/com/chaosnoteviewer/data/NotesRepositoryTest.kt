@@ -149,6 +149,15 @@ class NotesRepositoryTest {
         assertEquals("an edit that keeps the name keeps the picture", mapOf("img02.png" to png), repo.imagesOf(n.id))
     }
 
+    @Test fun pastedPicturesAreJoinedOnSaveOnlyWhenTheTextNamesThem() = runTest {
+        val png = "data:image/png;base64,iVBORw0KGgo="
+        val jpg = "data:image/jpeg;base64,/9j/4AAQ"
+        val n = repo.add("a", "![img01.png](img01.png)", images = mapOf("img01.png" to png, "img09.png" to png))
+        assertEquals("a new note keeps only what its text names", mapOf("img01.png" to png), repo.imagesOf(n.id))
+        repo.update(n.id, "a", "![img01.png](img01.png)\n![img02.jpg](img02.jpg)", null, added = mapOf("img02.jpg" to jpg, "img03.png" to png))
+        assertEquals(mapOf("img01.png" to png, "img02.jpg" to jpg), repo.imagesOf(n.id))
+    }
+
     @Test fun picturesAreKeptButNotInTheList() = runTest {
         val png = "data:image/png;base64,iVBORw0KGgo="
         val n = repo.add("a", "![img01.png](img01.png)")
