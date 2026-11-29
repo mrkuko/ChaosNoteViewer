@@ -118,6 +118,27 @@ class NotesRepositoryTest {
         assertTrue(row.dirty)
     }
 
+    @Test fun aNewNoteCanStartWithAStarAndTags() = runTest {
+        val n = repo.add("a", starred = true, tags = listOf("work", "WORK", "Idea"))
+        val row = repo.get(n.id)!!
+        assertTrue(row.starred)
+        assertEquals(listOf("work", "Idea"), NoteFields.parseTags(row.tags))
+    }
+
+    @Test fun anEditSetsStarAndTagsOrLeavesThem() = runTest {
+        val n = repo.add("a", starred = true, tags = listOf("work"))
+        repo.update(n.id, "b", "", null)
+        assertTrue("null leaves the star", repo.get(n.id)!!.starred)
+        assertEquals(listOf("work"), NoteFields.parseTags(repo.get(n.id)!!.tags))
+        clock = 7_000L
+        repo.update(n.id, "c", "", null, starred = false, tags = listOf("home"))
+        val row = repo.get(n.id)!!
+        assertFalse(row.starred)
+        assertEquals(listOf("home"), NoteFields.parseTags(row.tags))
+        assertEquals(7_000L, row.updatedAt)
+        assertTrue(row.dirty)
+    }
+
     @Test fun anEditDropsThePicturesTheTextNoLongerNames() = runTest {
         val png = "data:image/png;base64,iVBORw0KGgo="
         val n = repo.add("a", "![img01.png](img01.png)\n![img02.png](img02.png)")

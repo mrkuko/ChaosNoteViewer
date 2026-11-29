@@ -32,7 +32,13 @@ class NotesRepository(
     suspend fun get(id: String): NoteEntity? = notes.get(id)
 
     // New note at the end of the queue. dueDate: local midnight of the deadline day, null = none.
-    suspend fun add(title: String, description: String = "", dueDate: Long? = null): NoteEntity =
+    suspend fun add(
+        title: String,
+        description: String = "",
+        dueDate: Long? = null,
+        starred: Boolean = false,
+        tags: List<String> = emptyList(),
+    ): NoteEntity =
         db.withTransaction {
             val t = now()
             val note = NoteEntity(
@@ -41,6 +47,8 @@ class NotesRepository(
                 authorId = state.get(StateKeys.UID)?.takeIf { it.isNotEmpty() },
                 title = title,
                 description = description,
+                starred = starred,
+                tags = NoteFields.tagsJson(tags),
                 position = notes.nextPosition(),
                 dueDate = dueDate,
                 createdAt = t,
@@ -52,9 +60,19 @@ class NotesRepository(
         }
 
     // A picture whose ![name](name) is gone from the text goes with it, like on desktop (ImagePaste.used).
-    suspend fun update(id: String, title: String, description: String, dueDate: Long?) = db.withTransaction {
+    // starred and tags: null = left as they are.
+    suspend fun update(
+        id: String,
+        title: String,
+        description: String,
+        dueDate: Long?,
+        starred: Boolean? = null,
+        tags: List<String>? = null,
+    ) = db.withTransaction {
         val t = now()
         notes.updateText(id, title, description, dueDate, t)
+        if (starred != null) notes.setStarred(id, starred, t)
+        if (tags != null) notes.setTags(id, NoteFields.tagsJson(tags), t)
         val images = imagesOf(id)
         val used = images.filterKeys { description.contains("]($it)") }
         if (used.size != images.size) notes.setImages(id, NoteFields.imagesJson(used), t)

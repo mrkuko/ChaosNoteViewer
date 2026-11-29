@@ -13,6 +13,8 @@ import com.chaosnoteviewer.data.NoteQuery
 import com.chaosnoteviewer.data.NotesRepository
 import com.chaosnoteviewer.data.SortField
 import com.chaosnoteviewer.data.StateKeys
+import com.chaosnoteviewer.data.Tags
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -177,10 +179,19 @@ class NotesViewModel(
     fun move(visible: List<NoteEntity>, from: Int, to: Int) = viewModelScope.launch { repo.move(visible, from, to) }
 
     // id == null: new note. dueDate: local midnight, null = none.
-    fun save(id: String?, title: String, description: String, dueDate: Long?) = viewModelScope.launch {
-        if (id == null) repo.add(title, description, dueDate)
-        else repo.update(id, title, description, dueDate)
-    }
+    fun save(id: String?, title: String, description: String, dueDate: Long?, starred: Boolean, tags: List<String>) =
+        viewModelScope.launch {
+            if (id == null) repo.add(title, description, dueDate, starred, tags)
+            else repo.update(id, title, description, dueDate, starred, tags)
+        }
+
+    // every tag the notes carry plus the built-in Idea (Tags.known), for the tag editor
+    val knownTags: StateFlow<List<String>> = repo.alive.map { Tags.known(it) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), Tags.DEFAULTS)
+
+    // whether [tag] stays known when the note [noteId] drops it (the editor asks before the last use goes)
+    suspend fun tagUsedElsewhere(tag: String, noteId: String?): Boolean =
+        Tags.usedElsewhere(tag, noteId, repo.alive.first())
 
     companion object {
         const val GHOST_MILLIS = 5_000L

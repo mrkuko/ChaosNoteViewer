@@ -42,6 +42,7 @@ import androidx.compose.material3.TextButton
 import com.chaosnoteviewer.ui.linkify
 import com.chaosnoteviewer.ui.NotePicture
 import com.chaosnoteviewer.ui.NoteText
+import com.chaosnoteviewer.ui.TagList
 import com.chaosnoteviewer.data.NoteFields
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -117,6 +118,8 @@ fun DetailScreen(vm: NotesViewModel, syncVm: SyncViewModel, noteId: String, onBa
                 Spacer(Modifier.height(8.dp))
                 DueDate(n.dueDate, NoteQuery.isOverdue(n, NoteQuery.startOfToday()), MaterialTheme.typography.bodyMedium)
             }
+            val tags = remember(n.tags) { NoteFields.parseTags(n.tags) }
+            if (tags.isNotEmpty()) TagList(tags, Modifier.padding(top = 12.dp))
             // text and pictures (![img01.png](img01.png) names one of the note's own, see NoteText); observe() gives
             // the whole row, pictures included
             val parts = remember(n.description, n.images) { NoteText.split(n.description, NoteFields.parseImages(n.images)) }
