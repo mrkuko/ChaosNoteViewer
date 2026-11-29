@@ -71,6 +71,7 @@ import com.chaosnoteviewer.sync.KeyPhase
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.foundation.layout.size
 import com.chaosnoteviewer.ui.NoteText
+import com.chaosnoteviewer.ui.Markdown
 import com.chaosnoteviewer.ui.TagList
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -483,8 +484,9 @@ internal fun NoteRow(
                                 style = MaterialTheme.typography.bodySmall,
                             )
                         }
+                    // the description as Markdown in one piece, cut after 4 lines like on desktop
                     if (text.isNotEmpty())
-                        Text(linkify(text, link), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        Text(remember(text, link) { Markdown.preview(text, link) }, maxLines = 4, overflow = TextOverflow.Ellipsis)
                     // as many tags as fit on one line, all of them are in the detail
                     TagList(tags, Modifier.padding(top = 4.dp), oneLine = true)
                     if (note.dueDate != null)

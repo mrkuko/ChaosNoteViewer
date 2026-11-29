@@ -42,6 +42,7 @@ import androidx.compose.material3.TextButton
 import com.chaosnoteviewer.ui.linkify
 import com.chaosnoteviewer.ui.NotePicture
 import com.chaosnoteviewer.ui.NoteText
+import com.chaosnoteviewer.ui.MarkdownView
 import com.chaosnoteviewer.ui.TagList
 import com.chaosnoteviewer.data.NoteFields
 
@@ -126,7 +127,7 @@ fun DetailScreen(vm: NotesViewModel, syncVm: SyncViewModel, noteId: String, onBa
             for (part in parts) {
                 Spacer(Modifier.height(if (part === parts.first()) 16.dp else 8.dp))
                 when (part) {
-                    is NoteText.Part.Text -> Text(linkify(part.text, link), style = MaterialTheme.typography.bodyLarge)
+                    is NoteText.Part.Text -> MarkdownView(part.text)
                     is NoteText.Part.Picture -> NotePicture(part.alt, part.url)
                 }
             }
