@@ -63,10 +63,10 @@ test("serverUpdatedAt must be the server time", async () => {
     await assertFails(setDoc(doc(alice(), path("alice")), without))
 })
 
-test("content must be a string under 200000 chars", async () => {
+test("content must be a string under 1000000 chars", async () => {
     await assertFails(setDoc(doc(alice(), path("alice")), note({ content: 42 })))
-    await assertFails(setDoc(doc(alice(), path("alice")), note({ content: "x".repeat(200000) })))
-    await assertSucceeds(setDoc(doc(alice(), path("alice")), note({ content: "x".repeat(199999) })))
+    await assertFails(setDoc(doc(alice(), path("alice")), note({ content: "x".repeat(1000000) })))
+    await assertSucceeds(setDoc(doc(alice(), path("alice")), note({ content: "x".repeat(999999) })))
 })
 
 test("meta (wrapped key) is readable and writable only by its owner", async () => {
