@@ -19,6 +19,8 @@ Rectangle {
         return i < 0 ? null : ctl.notes.get(i)
     }
     onNoteChanged: if (visible && note === null) app.detailId = ""
+    // its pictures, read again with the note
+    readonly property var images: note === null ? ({}) : ctl.imagesOf(app.detailId)
 
     MouseArea { anchors.fill: parent }
 
@@ -158,6 +160,7 @@ Rectangle {
                     Layout.bottomMargin: Theme.large
                     visible: !empty
                     source: page.note ? page.note.description : ""
+                    images: page.images
                     linkify: Theme.linkify
                     lineColor: Qt.alpha(Theme.text, 0.4)
                 }

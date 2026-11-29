@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
+import "../ImagePaste.js" as ImagePaste
 
 // New note / edit note: a full-window page on top of everything else.
 Rectangle {
@@ -15,6 +16,8 @@ Rectangle {
     property double due: 0
     // the star of the note, saved with Save/Add
     property bool starred: false
+    // the note's pictures by name, pasted ones added (ImagePaste.js), saved with Save/Add
+    property var images: ({})
 
     function close() {
         app.addOpen = false
@@ -27,18 +30,42 @@ Rectangle {
         if (title === "")
             return
         tagEditor.commitPending()
+        const description = descField.text.trim()
+        const kept = ImagePaste.used(description, images)
         if (editing)
-            ctl.updateNote(app.editNote.noteId, title, descField.text.trim(), due, starred, tagEditor.tags)
+            ctl.updateNote(app.editNote.noteId, title, description, due, starred, tagEditor.tags, kept)
         else
-            ctl.addNote(title, descField.text.trim(), due, starred, tagEditor.tags)
+            ctl.addNote(title, description, due, starred, tagEditor.tags, kept)
         close()
     }
 
+    // Ctrl+V of a picture in the description: the picture joins the note's pictures under a short name and the
+    // text gets ![img01.png](img01.png) (ImagePaste.js). Read from the clipboard by ClipboardImage (src/ClipboardImage.cpp).
+    function pasteImage() {
+        const url = ClipboardImage.dataUrl(ImagePaste.MAX_SIDE, ImagePaste.MAX_IMAGE_CHARS)
+        if (url === "") {
+            pasteNotice.show(qsTr("The picture could not be added (too large or unreadable)."))
+            return
+        }
+        const name = ImagePaste.nextName(images, url)
+        const more = Object.assign({}, images)
+        more[name] = url
+        if (!ImagePaste.fits(descField.text, more, name, url)) {
+            pasteNotice.show(qsTr("The note is too large for another picture."))
+            return
+        }
+        images = more
+        ImagePaste.insertInto(descField, name)
+        pasteNotice.show("")
+    }
+
     onVisibleChanged: if (visible) {
+        pasteNotice.show("")
         titleField.text = editing ? app.editNote.title : ""
         descField.text = editing ? app.editNote.description : ""
         due = editing ? app.editNote.dueDate : app.newNoteDue
         starred = editing && ctl.isStarred(app.editNote.noteId)
+        images = editing ? ctl.imagesOf(app.editNote.noteId) : {}
         tagEditor.reset(editing ? ctl.tagsOf(app.editNote.noteId) : [])
         calendar.showMonthOf(due)
         titleField.forceActiveFocus()
@@ -124,8 +151,28 @@ Rectangle {
                                 && (event.modifiers & Qt.ControlModifier)) {
                             page.submit()
                             event.accepted = true
+                        } else if (event.matches(StandardKey.Paste) && ClipboardImage.available()) {
+                            page.pasteImage()
+                            event.accepted = true
                         }
                     }
+                }
+                Label {
+                    id: pasteNotice
+                    Layout.fillWidth: true
+                    Layout.leftMargin: Theme.large
+                    Layout.rightMargin: Theme.large
+                    Layout.topMargin: -Theme.small
+                    visible: text !== ""
+                    wrapMode: Text.Wrap
+                    font.pointSize: Theme.smallFont
+                    color: Theme.negative
+                    function show(message) {
+                        text = message
+                        if (message !== "")
+                            pasteNoticeTimer.restart()
+                    }
+                    Timer { id: pasteNoticeTimer; interval: 5000; onTriggered: pasteNotice.text = "" }
                 }
 
                 TagEditor {

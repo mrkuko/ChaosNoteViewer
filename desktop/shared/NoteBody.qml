@@ -3,7 +3,7 @@ import QtQuick.Layouts
 import "Markdown.js" as Markdown
 
 // The description of a note: Markdown (headings, lists, tables, quotes, code, bold/italic), clickable links and
-// images (![alt](https://...)) shown as pictures.
+// images (![alt](https://...) and the note's own ![img01.png](img01.png)) shown as pictures.
 // Used by the tray app and the Plasma widget, the text look comes from each one's own SelectableText.
 // Two modes: the full text for the note detail, and a preview (preview: true) for the notes list that has no
 // pictures, is not selectable (a click goes to the card) and stops after maxLines lines, with a "…" when text is left out.
@@ -12,6 +12,8 @@ Item {
 
     // the raw description
     property string source
+    // the note's pictures by name, for ![img01.png](img01.png) (ctl.imagesOf), not needed for a preview
+    property var images: ({})
     // turns plain text into rich text with links (Theme.linkify in the tray app, root.linkify in the widget)
     property var linkify: function (t) { return t }
     // color of the table lines
@@ -29,7 +31,7 @@ Item {
 
     readonly property var parts: preview
         ? Markdown.split(source).filter(function (p) { return !p.image })
-        : Markdown.split(source)
+        : Markdown.split(source, images)
     readonly property bool empty: parts.length === 0
     readonly property bool truncated: preview && maxHeight > 0 && column.implicitHeight > maxHeight + 1
 
@@ -114,7 +116,9 @@ Item {
                                 visible: pic.status !== Image.Ready
                                 font.italic: true
                                 opacity: 0.7
-                                content: pic.status === Image.Error
+                                content: part.modelData.url === ""
+                                    ? qsTr("Picture is missing") + (part.modelData.alt !== "" ? ": " + part.modelData.alt : "")
+                                    : pic.status === Image.Error
                                     ? qsTr("Image could not be loaded") + (part.modelData.alt !== "" ? ": " + part.modelData.alt : "")
                                     : qsTr("Loading image…")
                             }

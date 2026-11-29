@@ -1,15 +1,18 @@
 .pragma library
-// The little bit of Markdown the notes understand. Images (![alt](https://...)) are cut out by split() and shown as
-// pictures by the UI. The rest of the text goes through toHtml(): headings, bullet and numbered lists (nested),
-// task lists, tables, quotes, code, rules and **bold**, *italic*, ~~strike~~, `code`. Links are made clickable by the UI.
+// The little bit of Markdown the notes understand. Images are cut out by split() and shown as pictures by the UI:
+// ![alt](https://...), and ![alt](img01.png) for a picture kept with the note (its images, see ImagePaste.js).
+// The rest of the text goes through toHtml(): headings, bullet and numbered lists (nested), task lists, tables,
+// quotes, code, rules and **bold**, *italic*, ~~strike~~, `code`. Links are made clickable by the UI.
 // Shared by the tray app and the Plasma widget.
 
-var _image = /!\[([^\]\n]*)\]\(\s*((?:https?:\/\/|data:image\/)[^\s)]+)\s*\)/gi
+var _image = /!\[([^\]\n]*)\]\(\s*((?:https?:\/\/|data:image\/)[^\s)]+|[A-Za-z0-9][A-Za-z0-9._-]{0,39})\s*\)/gi
 
 // Splits a note text into pieces in the order they appear:
 //   { image: false, text: "..." }  and  { image: true, alt: "...", url: "..." }
+// images: the note's own pictures by name ({ "img01.png": "data:image/png;base64,..." }). A name it doesn't have
+// gives url "" (the picture is missing, e.g. removed by a client that doesn't know pictures).
 // A single line break next to an image is dropped, and text that is only white space is skipped.
-function split(text) {
+function split(text, images) {
     var parts = []
     var s = String(text === undefined || text === null ? "" : text)
     var last = 0
@@ -17,7 +20,10 @@ function split(text) {
     _image.lastIndex = 0
     while ((m = _image.exec(s)) !== null) {
         _pushText(parts, s.substring(last, m.index), false, true)
-        parts.push({ image: true, alt: m[1], url: m[2] })
+        var url = m[2]
+        if (!/^(https?:|data:)/i.test(url))
+            url = images && Object.prototype.hasOwnProperty.call(images, url) ? images[url] : ""
+        parts.push({ image: true, alt: m[1], url: url })
         last = m.index + m[0].length
     }
     _pushText(parts, s.substring(last), parts.length > 0, false)

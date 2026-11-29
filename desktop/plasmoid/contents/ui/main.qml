@@ -6,6 +6,7 @@ import org.kde.plasma.components as PlasmaComponents3
 import org.kde.kirigami as Kirigami
 import org.kde.plasma.plasma5support as P5Support
 import "Crypto.js" as Crypto
+import "ImagePaste.js" as ImagePaste
 
 PlasmoidItem {
     id: root
@@ -1372,6 +1373,8 @@ PlasmoidItem {
                 return i < 0 ? null : ctl.notes.get(i)
             }
             onNoteChanged: if (visible && note === null) root.detailId = ""
+            // its pictures, read again with the note
+            readonly property var images: note === null ? ({}) : ctl.imagesOf(root.detailId)
 
             MouseArea { anchors.fill: parent }
 
@@ -1510,6 +1513,7 @@ PlasmoidItem {
                             Layout.bottomMargin: Kirigami.Units.largeSpacing
                             visible: !empty
                             source: detailOverlay.note ? detailOverlay.note.description : ""
+                            images: detailOverlay.images
                             linkify: root.linkify
                             lineColor: Qt.alpha(Kirigami.Theme.textColor, 0.4)
                         }
@@ -1532,6 +1536,8 @@ PlasmoidItem {
             readonly property bool editing: root.editNote !== null
             // the star of the note, saved with Save/Add
             property bool starred: false
+            // the note's pictures by name, pasted ones added (ImagePaste.js), saved with Save/Add
+            property var images: ({})
 
             function close() {
                 root.addOpen = false
@@ -1544,18 +1550,49 @@ PlasmoidItem {
                 if (title === "")
                     return
                 tagEditor.commitPending()
+                const description = descField.text.trim()
+                const kept = ImagePaste.used(description, addOverlay.images)
                 if (editing)
-                    ctl.updateNote(root.editNote.noteId, title, descField.text.trim(), due, addOverlay.starred, tagEditor.tags)
+                    ctl.updateNote(root.editNote.noteId, title, description, due, addOverlay.starred, tagEditor.tags, kept)
                 else
-                    ctl.addNote(title, descField.text.trim(), due, addOverlay.starred, tagEditor.tags)
+                    ctl.addNote(title, description, due, addOverlay.starred, tagEditor.tags, kept)
                 close()
             }
 
+            // Ctrl+V of a picture in the description: the picture joins the note's pictures under a short name and
+            // the text gets ![img01.png](img01.png) (ImagePaste.js). Read from the clipboard by ClipboardImage.qml in
+            // a few steps.
+            function pasteImage() {
+                pasteNotice.show(i18n("Adding the picture…"), false)
+                clipboardImage.dataUrl(ImagePaste.MAX_SIDE, ImagePaste.MAX_IMAGE_CHARS, url => {
+                    if (!addOverlay.visible)
+                        return
+                    if (url === "") {
+                        pasteNotice.show(i18n("The picture could not be added (too large or unreadable)."), true)
+                        return
+                    }
+                    const name = ImagePaste.nextName(addOverlay.images, url)
+                    const more = Object.assign({}, addOverlay.images)
+                    more[name] = url
+                    if (!ImagePaste.fits(descField.text, more, name, url)) {
+                        pasteNotice.show(i18n("The note is too large for another picture."), true)
+                        return
+                    }
+                    addOverlay.images = more
+                    ImagePaste.insertInto(descField, name)
+                    pasteNotice.show("", false)
+                })
+            }
+
+            ClipboardImage { id: clipboardImage }
+
             onVisibleChanged: if (visible) {
+                pasteNotice.show("", false)
                 titleField.text = editing ? root.editNote.title : ""
                 descField.text = editing ? root.editNote.description : ""
                 due = editing ? root.editNote.dueDate : root.newNoteDue
                 starred = editing && ctl.isStarred(root.editNote.noteId)
+                images = editing ? ctl.imagesOf(root.editNote.noteId) : {}
                 tagEditor.reset(editing ? ctl.tagsOf(root.editNote.noteId) : [])
                 calendar.showMonthOf(due)
                 titleField.forceActiveFocus()
@@ -1637,8 +1674,29 @@ PlasmoidItem {
                                         && (event.modifiers & Qt.ControlModifier)) {
                                     addOverlay.submit()
                                     event.accepted = true
+                                } else if (event.matches(StandardKey.Paste) && clipboardImage.available()) {
+                                    addOverlay.pasteImage()
+                                    event.accepted = true
                                 }
                             }
+                        }
+                        PlasmaComponents3.Label {
+                            id: pasteNotice
+                            Layout.fillWidth: true
+                            Layout.leftMargin: Kirigami.Units.largeSpacing
+                            Layout.rightMargin: Kirigami.Units.largeSpacing
+                            Layout.topMargin: -Kirigami.Units.smallSpacing
+                            visible: text !== ""
+                            wrapMode: Text.Wrap
+                            font.pointSize: Kirigami.Theme.smallFont.pointSize
+                            opacity: 0.8
+                            function show(message, error) {
+                                text = message
+                                color = error ? Kirigami.Theme.negativeTextColor : Kirigami.Theme.textColor
+                                if (error)
+                                    pasteNoticeTimer.restart()
+                            }
+                            Timer { id: pasteNoticeTimer; interval: 5000; onTriggered: pasteNotice.text = "" }
                         }
 
                         TagEditor {

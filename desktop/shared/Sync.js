@@ -73,6 +73,7 @@ function _encode(key, row) {
         completed: row.completed === 1,
         starred: row.starred === 1,
         tags: NoteStore.parseTags(row.tags),
+        images: NoteStore.parseImages(row.images),
         position: row.position,
         dueDate: row.due_date,
         createdAt: row.created_at,
@@ -90,10 +91,13 @@ function _parse(json) {
                 || !(n.dueDate === null || (typeof n.dueDate === "number" && isFinite(n.dueDate)))
                 || !(n.starred === undefined || typeof n.starred === "boolean")       // missing: an older client
                 || !(n.tags === undefined || (Array.isArray(n.tags)
-                     && n.tags.every(function (t) { return typeof t === "string" }))))
+                     && n.tags.every(function (t) { return typeof t === "string" })))
+                || !(n.images === undefined || (n.images !== null && typeof n.images === "object" && !Array.isArray(n.images)
+                     && Object.keys(n.images).every(function (k) { return typeof n.images[k] === "string" }))))
             return null
         n.starred = n.starred === true
         n.tags = NoteStore.cleanTags(n.tags || [])   // a tag this version can't show is dropped
+        n.images = NoteStore.cleanImages(n.images || {})   // so is a picture
         return n
     } catch (e) {
         return null

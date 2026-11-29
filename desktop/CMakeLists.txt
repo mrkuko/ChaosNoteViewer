@@ -28,6 +28,7 @@ set(SHARED_FILES
     shared/Auth.js
     shared/Crypto.js
     shared/FirebaseConfig.js
+    shared/ImagePaste.js
     shared/KeyFlow.js
     shared/Markdown.js
     shared/Migrations.js
@@ -72,6 +73,8 @@ qt_add_qml_module(chaosnoteviewer
     URI ChaosNotes
     VERSION 1.0
     SOURCES
+        src/ClipboardImage.h
+        src/ClipboardImage.cpp
         src/NoteModel.h
         src/NoteModel.cpp
         src/SecureRandom.h

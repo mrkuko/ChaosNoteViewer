@@ -310,6 +310,12 @@ Item {
         return i < 0 ? [] : JSON.parse(notes.get(i).tags)
     }
 
+    // the pictures of a note, { "img01.png": "data:image/png;base64,..." }. Read from the database on every call
+    // (the note list doesn't carry them): bind to `revision` as well to follow changes from a sync.
+    function imagesOf(noteId) {
+        return noteId ? NoteStore.getImages(noteId) : {}
+    }
+
     // true when the tag stays known after noteId lets go of it: another note has it (compared without
     // case) or it is a default tag
     function tagUsedElsewhere(tag, noteId) {
@@ -382,8 +388,10 @@ Item {
         return -1
     }
 
-    function addNote(title, description, dueDate, starred, tags) {
+    function addNote(title, description, dueDate, starred, tags, images) {
         const note = NoteStore.add(title, description, dueDate)
+        if (images !== undefined && Object.keys(images).length > 0)
+            NoteStore.setImages(note.noteId, images)
         if (starred === true) {
             NoteStore.setStarred(note.noteId, true)
             note.starred = true
@@ -402,9 +410,11 @@ Item {
         return i >= 0 && notes.get(i).starred === true
     }
 
-    // starred and tags are optional: left out, they stay as they are
-    function updateNote(noteId, title, description, dueDate, starred, tags) {
+    // starred, tags and images are optional: left out, they stay as they are
+    function updateNote(noteId, title, description, dueDate, starred, tags, images) {
         NoteStore.update(noteId, title, description, dueDate)
+        if (images !== undefined && JSON.stringify(NoteStore.cleanImages(images)) !== JSON.stringify(imagesOf(noteId)))
+            NoteStore.setImages(noteId, images)
         if (starred !== undefined && starred !== isStarred(noteId))
             NoteStore.setStarred(noteId, starred)
         const tagsJson = tags === undefined ? "" : JSON.stringify(NoteStore.cleanTags(tags))

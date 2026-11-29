@@ -164,6 +164,57 @@ function setTags(noteId, tags) {
     })
 }
 
+// ---- Pictures ----
+// The pictures of a note: an object from a short name to a data URL (core/storage/migrations/005_images.sql).
+// They are not part of the rows above (a list of notes doesn't need megabytes of pictures): getImages() reads them
+// for one note when it is shown or edited.
+
+function isValidImageName(name) {
+    return typeof name === "string" && /^[A-Za-z0-9][A-Za-z0-9._-]{0,39}$/.test(name)
+}
+
+function isValidImageData(url) {
+    return typeof url === "string" && /^data:image\/(png|jpeg|gif|webp);base64,[A-Za-z0-9+\/]*={0,2}$/.test(url)
+}
+
+// a copy of an object with only the valid entries, {} for anything that is not an object
+function cleanImages(images) {
+    var out = {}
+    if (images === null || typeof images !== "object" || Array.isArray(images))
+        return out
+    for (var name in images) {
+        if (Object.prototype.hasOwnProperty.call(images, name) && isValidImageName(name) && isValidImageData(images[name]))
+            out[name] = images[name]
+    }
+    return out
+}
+
+// the images column (JSON text) as an object, {} when it is empty or broken
+function parseImages(text) {
+    try {
+        return cleanImages(JSON.parse(text))
+    } catch (e) {
+        return {}
+    }
+}
+
+function getImages(noteId) {
+    var out = {}
+    db().readTransaction(function (tx) {
+        var rs = tx.executeSql("SELECT images FROM notes WHERE id = ?", [noteId])
+        if (rs.rows.length > 0)
+            out = parseImages(rs.rows.item(0).images)
+    })
+    return out
+}
+
+function setImages(noteId, images) {
+    db().transaction(function (tx) {
+        tx.executeSql("UPDATE notes SET images = ?, updated_at = ?, dirty = 1 WHERE id = ?",
+            [JSON.stringify(cleanImages(images)), Date.now(), noteId])
+    })
+}
+
 function setCompleted(noteId, completed) {
     db().transaction(function (tx) {
         tx.executeSql("UPDATE notes SET completed = ?, updated_at = ?, dirty = 1 WHERE id = ?",
@@ -287,9 +338,9 @@ function applyRemote(items, uid) {
             if (n) {
                 var rs = tx.executeSql("SELECT updated_at, dirty FROM notes WHERE id = ?", [it.id])
                 if (rs.rows.length === 0) {
-                    tx.executeSql("INSERT INTO notes (id, author_id, title, description, completed, starred, tags, position, due_date, "
-                        + "created_at, updated_at, deleted_at, dirty, remote_updated_at) VALUES (?, ?, COALESCE(?, ''), COALESCE(?, ''), ?, ?, ?, ?, ?, ?, ?, ?, 0, ?)",
-                        [it.id, uid, n.title, n.description, n.completed ? 1 : 0, n.starred ? 1 : 0, JSON.stringify(n.tags), n.position, n.dueDate,
+                    tx.executeSql("INSERT INTO notes (id, author_id, title, description, completed, starred, tags, images, position, due_date, "
+                        + "created_at, updated_at, deleted_at, dirty, remote_updated_at) VALUES (?, ?, COALESCE(?, ''), COALESCE(?, ''), ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?)",
+                        [it.id, uid, n.title, n.description, n.completed ? 1 : 0, n.starred ? 1 : 0, JSON.stringify(n.tags), JSON.stringify(n.images), n.position, n.dueDate,
                          n.createdAt, n.updatedAt, null, it.tsMs])
                     ++changed
                 } else if (rs.rows.item(0).updated_at >= n.updatedAt) {
@@ -297,9 +348,9 @@ function applyRemote(items, uid) {
                     if (rs.rows.item(0).dirty === 0)
                         tx.executeSql("UPDATE notes SET remote_updated_at = ? WHERE id = ?", [it.tsMs, it.id])
                 } else {
-                    tx.executeSql("UPDATE notes SET title = COALESCE(?, ''), description = COALESCE(?, ''), completed = ?, starred = ?, tags = ?, position = ?, due_date = ?, "
+                    tx.executeSql("UPDATE notes SET title = COALESCE(?, ''), description = COALESCE(?, ''), completed = ?, starred = ?, tags = ?, images = ?, position = ?, due_date = ?, "
                         + "updated_at = ?, deleted_at = ?, dirty = 0, remote_updated_at = ? WHERE id = ?",
-                        [n.title, n.description, n.completed ? 1 : 0, n.starred ? 1 : 0, JSON.stringify(n.tags), n.position, n.dueDate,
+                        [n.title, n.description, n.completed ? 1 : 0, n.starred ? 1 : 0, JSON.stringify(n.tags), JSON.stringify(n.images), n.position, n.dueDate,
                          n.updatedAt, null, it.tsMs, it.id])
                     ++changed
                 }
