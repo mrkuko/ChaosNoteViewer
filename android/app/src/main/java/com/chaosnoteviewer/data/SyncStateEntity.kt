@@ -47,6 +47,8 @@ object StateKeys {
     const val REMINDERS = "reminders"
     // set once this device re-read the notes after it learned about stars (NotesRepository.repairStarsOnce)
     const val STARS_PULLED = "stars_pulled"
+    // the same for tags and pictures (NotesRepository.repairPulledFieldsOnce)
+    const val TAGS_IMAGES_PULLED = "tags_images_pulled"
     // sync while the app is closed (WorkManager); on unless "0"
     const val BG_SYNC = "bg_sync"
 }

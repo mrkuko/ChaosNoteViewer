@@ -6,6 +6,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.chaosnoteviewer.crypto.NoteCrypto
 import com.chaosnoteviewer.data.AppDatabase
 import com.chaosnoteviewer.data.NoteEntity
+import com.chaosnoteviewer.data.NoteFields
 import com.chaosnoteviewer.data.NotesRepository
 import com.chaosnoteviewer.data.StateKeys
 import kotlinx.coroutines.flow.first
@@ -20,6 +21,8 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.Assert.fail
 import org.junit.runner.RunWith
+
+private const val PNG = "data:image/png;base64,iVBORw0KGgo="
 
 // Two phones (two databases) and one cloud. The clock of every phone is its own and can be moved.
 @RunWith(AndroidJUnit4::class)
@@ -152,6 +155,70 @@ class SyncEngineTest {
         assertEquals(1, b.sync().pulled)
         val got = b.repo.get(n.id)!!
         assertTrue(got.starred)
+        assertEquals("the time of the note stays", local.updatedAt, got.updatedAt)
+        assertFalse(got.dirty)
+    }
+
+    @Test fun tagsAndPicturesTravelToTheOtherPhoneAndBack() = runTest {
+        val a = phone(); val b = phone()
+        val n = a.repo.add("shopping", "![img01.png](img01.png)")
+        a.repo.setTags(n.id, listOf("home", "Idea"))
+        a.repo.setImages(n.id, mapOf("img01.png" to PNG))
+        a.sync(); b.sync()
+        assertEquals(listOf("home", "Idea"), NoteFields.parseTags(b.repo.get(n.id)!!.tags))
+        assertEquals(mapOf("img01.png" to PNG), b.repo.imagesOf(n.id))
+
+        b.clock = 5_000L
+        b.repo.setTags(n.id, listOf("work")); b.repo.setImages(n.id, emptyMap()); b.sync(); a.sync()
+        assertEquals(listOf("work"), NoteFields.parseTags(a.repo.get(n.id)!!.tags))
+        assertEquals(emptyMap<String, String>(), a.repo.imagesOf(n.id))
+    }
+
+    // the step this was all about: an edit of the text on the phone keeps the desktop's tags and pictures
+    @Test fun editingTheTextKeepsTagsAndPictures() = runTest {
+        val a = phone(); val b = phone()
+        val n = a.repo.add("title", "![img01.png](img01.png)")
+        a.repo.setTags(n.id, listOf("work")); a.repo.setImages(n.id, mapOf("img01.png" to PNG)); a.sync(); b.sync()
+        b.clock = 5_000L
+        b.repo.update(n.id, "new title", "![img01.png](img01.png)\nmore", null); b.sync(); a.sync()
+        val got = a.repo.get(n.id)!!
+        assertEquals("new title", got.title)
+        assertEquals(listOf("work"), NoteFields.parseTags(got.tags))
+        assertEquals(mapOf("img01.png" to PNG), a.repo.imagesOf(n.id))
+    }
+
+    // what the desktop writes (Sync.js _encode), with an invalid tag and picture that are dropped
+    @Test fun aDesktopNoteWithTagsAndPicturesArrives() = runTest {
+        val json = """{"title":"d","description":"![img01.png](img01.png)","completed":false,"starred":false,""" +
+            """"tags":["work","this tag is far too long"],"images":{"img01.png":"$PNG","bad name":"$PNG"},""" +
+            """"position":1,"dueDate":null,"createdAt":1,"updatedAt":2}"""
+        cloud.put(uid, "desk", NoteCrypto.encrypt(key, json, "desk"))
+        val a = phone(); a.sync()
+        assertEquals(listOf("work"), NoteFields.parseTags(a.repo.get("desk")!!.tags))
+        assertEquals(mapOf("img01.png" to PNG), a.repo.imagesOf("desk"))
+    }
+
+    @Test fun aNoteFromAnOlderClientHasNoTagsAndNoPictures() = runTest {
+        val json = """{"title":"old","description":"","completed":false,"position":1,"dueDate":null,"createdAt":1,"updatedAt":2}"""
+        cloud.put(uid, "old-note", NoteCrypto.encrypt(key, json, "old-note"))
+        val a = phone(); a.sync()
+        assertEquals(NoteFields.NO_TAGS, a.repo.get("old-note")!!.tags)
+        assertEquals(emptyMap<String, String>(), a.repo.imagesOf("old-note"))
+    }
+
+    // like the stars: read before the update without the fields, the same version brings them on the next pull
+    @Test fun tagsAndPicturesOnTheSameVersionAreTakenOverOnTheNextPull() = runTest {
+        val a = phone(); val b = phone()
+        val n = a.repo.add("idea"); a.sync(); b.sync()
+        val local = b.repo.get(n.id)!!
+        val richer = local.copy(tags = """["Idea"]""", images = """{"img01.png":"$PNG"}""")
+        cloud.put(uid, n.id, NoteCrypto.encrypt(key, NoteJson.encode(richer), n.id))                       // same updatedAt
+        b.repo.repairPulledFieldsOnce()
+
+        assertEquals(1, b.sync().pulled)
+        val got = b.repo.get(n.id)!!
+        assertEquals(listOf("Idea"), NoteFields.parseTags(got.tags))
+        assertEquals(mapOf("img01.png" to PNG), b.repo.imagesOf(n.id))
         assertEquals("the time of the note stays", local.updatedAt, got.updatedAt)
         assertFalse(got.dirty)
     }

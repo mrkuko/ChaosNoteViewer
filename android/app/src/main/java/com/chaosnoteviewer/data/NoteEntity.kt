@@ -5,7 +5,7 @@ import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey
 
-// One row of `notes`, exactly as core/storage/migrations/001_notes.sql, 002_sync.sql and 003_starred.sql define it
+// One row of `notes`, exactly as core/storage/migrations/001_notes.sql to 005_images.sql define it
 // (NoteSchemaTest builds a database from those files and opens it with Room). Room can't express the
 // CHECK constraints and the partial index of the SQL files; the data written here satisfies them anyway.
 // Times are ms since the Unix epoch (UTC).
@@ -26,6 +26,12 @@ data class NoteEntity(
     @ColumnInfo(defaultValue = "0") val completed: Boolean = false,
     // marked as important with a star; part of the synced note content (003_starred.sql)
     @ColumnInfo(defaultValue = "0") val starred: Boolean = false,
+    // the tags as a JSON array of strings, rules in NoteFields; synced (004_tags.sql)
+    @ColumnInfo(defaultValue = "'[]'") val tags: String = NoteFields.NO_TAGS,
+    // the pictures as a JSON object from a short name to a data URL, rules in NoteFields; synced (005_images.sql).
+    // Several hundred KB per note: the list queries (NoteDao.observeAlive, alive) leave it out and give "{}",
+    // so a NoteEntity from a list never has its pictures. Read them with NotesRepository.imagesOf.
+    @ColumnInfo(defaultValue = "'{}'") val images: String = NoteFields.NO_IMAGES,
     // queue order, lower = higher priority; a double so a note fits between two neighbours
     val position: Double,
     // local midnight of the deadline day, null = no deadline

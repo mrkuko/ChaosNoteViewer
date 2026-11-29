@@ -6,14 +6,27 @@ import androidx.room.Query
 import androidx.room.Upsert
 import kotlinx.coroutines.flow.Flow
 
+// Every column but the pictures, which come as "{}" (NoteEntity.images): a list of notes doesn't carry them.
+private const val WITHOUT_IMAGES =
+    "SELECT id, author_id, title, description, completed, starred, tags, '{}' AS images, position, due_date, " +
+        "created_at, updated_at, deleted_at, dirty, remote_updated_at FROM notes"
+
 // Raw table access. Only NotesRepository uses it: the rules (updated_at, dirty, soft delete) live there.
 @Dao
 interface NoteDao {
-    @Query("SELECT * FROM notes WHERE deleted_at IS NULL ORDER BY position ASC, id ASC")
+    // without pictures
+    @Query("$WITHOUT_IMAGES WHERE deleted_at IS NULL ORDER BY position ASC, id ASC")
     fun observeAlive(): Flow<List<NoteEntity>>
 
-    @Query("SELECT * FROM notes WHERE deleted_at IS NULL ORDER BY position ASC, id ASC")
+    // without pictures
+    @Query("$WITHOUT_IMAGES WHERE deleted_at IS NULL ORDER BY position ASC, id ASC")
     suspend fun alive(): List<NoteEntity>
+
+    @Query("SELECT images FROM notes WHERE id = :id")
+    fun observeImages(id: String): Flow<String?>
+
+    @Query("SELECT images FROM notes WHERE id = :id")
+    suspend fun images(id: String): String?
 
     @Query("SELECT * FROM notes WHERE id = :id")
     fun observe(id: String): Flow<NoteEntity?>
@@ -35,6 +48,12 @@ interface NoteDao {
 
     @Query("UPDATE notes SET starred = :starred, updated_at = :now, dirty = 1 WHERE id = :id")
     suspend fun setStarred(id: String, starred: Boolean, now: Long)
+
+    @Query("UPDATE notes SET tags = :tags, updated_at = :now, dirty = 1 WHERE id = :id")
+    suspend fun setTags(id: String, tags: String, now: Long)
+
+    @Query("UPDATE notes SET images = :images, updated_at = :now, dirty = 1 WHERE id = :id")
+    suspend fun setImages(id: String, images: String, now: Long)
 
     @Query("UPDATE notes SET position = :position, updated_at = :now, dirty = 1 WHERE id = :id")
     suspend fun setPosition(id: String, position: Double, now: Long)
@@ -85,20 +104,23 @@ interface NoteDao {
 
     @Query(
         "UPDATE notes SET title = :title, description = :description, completed = :completed, starred = :starred, " +
-            "position = :position, due_date = :dueDate, updated_at = :updatedAt, deleted_at = NULL, dirty = 0, remote_updated_at = :remoteMs WHERE id = :id",
+            "tags = :tags, images = :images, position = :position, due_date = :dueDate, updated_at = :updatedAt, " +
+            "deleted_at = NULL, dirty = 0, remote_updated_at = :remoteMs WHERE id = :id",
     )
     suspend fun overwriteFromRemote(
-        id: String, title: String, description: String, completed: Boolean, starred: Boolean, position: Double,
-        dueDate: Long?, updatedAt: Long, remoteMs: Long,
+        id: String, title: String, description: String, completed: Boolean, starred: Boolean, tags: String, images: String,
+        position: Double, dueDate: Long?, updatedAt: Long, remoteMs: Long,
     )
 
     // notes this device has seen on the server (alive here), to find the ones that vanished from it
     @Query("SELECT id FROM notes WHERE deleted_at IS NULL AND remote_updated_at IS NOT NULL")
     suspend fun syncedIds(): List<String>
 
+    // fields this device didn't know when it first read the note (NotesRepository.applyRemote); the time stays
+    @Query("UPDATE notes SET starred = :starred, tags = :tags, images = :images WHERE id = :id")
+    suspend fun setFieldsFromRemote(id: String, starred: Boolean, tags: String, images: String)
+
     // a note that no longer exists on the server: to the sync it is a brand new note
-    @Query("UPDATE notes SET starred = :starred WHERE id = :id")
-    suspend fun setStarredFromRemote(id: String, starred: Boolean)
 
     @Query("UPDATE notes SET dirty = 1, remote_updated_at = NULL WHERE id = :id AND deleted_at IS NULL")
     suspend fun reupload(id: String)

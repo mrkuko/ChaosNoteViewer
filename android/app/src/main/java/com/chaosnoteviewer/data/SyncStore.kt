@@ -11,6 +11,9 @@ data class RemoteNote(
     val dueDate: Long?,
     val createdAt: Long,
     val updatedAt: Long,
+    // missing in a note written by a client that doesn't know tags / pictures: none (NoteFields has the rules)
+    val tags: List<String> = emptyList(),
+    val images: Map<String, String> = emptyMap(),
 )
 
 // A pulled document. [note] is null when it can't be read (not ours, other format): skipped, the cursor still moves.

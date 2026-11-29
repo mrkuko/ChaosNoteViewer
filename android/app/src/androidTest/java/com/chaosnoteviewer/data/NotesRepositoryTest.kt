@@ -88,15 +88,48 @@ class NotesRepositoryTest {
         assertFalse(repo.get(n.id)!!.starred)
     }
 
-    @Test fun theStarRepairResetsThePullCursorOnlyOnce() = runTest {
+    @Test fun theRepairResetsThePullCursorOnlyOnce() = runTest {
         repo.setState(StateKeys.CURSOR_TS, "2026-11-17T22:20:57.775Z"); repo.setState(StateKeys.CURSOR_ID, "abc")
-        repo.repairStarsOnce()
+        repo.repairPulledFieldsOnce()
         assertEquals("", repo.getState(StateKeys.CURSOR_TS))
         assertEquals("", repo.getState(StateKeys.CURSOR_ID))
 
         repo.setState(StateKeys.CURSOR_TS, "2026-11-18T08:00:00Z")                  // a later sync moved the cursor
-        repo.repairStarsOnce()
+        repo.repairPulledFieldsOnce()
         assertEquals("the second call leaves it alone", "2026-11-18T08:00:00Z", repo.getState(StateKeys.CURSOR_TS))
+    }
+
+    // a phone that already re-read the notes for the stars has to do it again for tags and pictures
+    @Test fun theRepairRunsAfterTheOldStarRepair() = runTest {
+        repo.setState(StateKeys.STARS_PULLED, "1")
+        repo.setState(StateKeys.CURSOR_TS, "2026-11-20T10:00:00Z")
+        repo.repairPulledFieldsOnce()
+        assertEquals("", repo.getState(StateKeys.CURSOR_TS))
+    }
+
+    @Test fun tagsAreCleanedAndQueuedForTheSync() = runTest {
+        val n = repo.add("a")
+        db.notes().markPushed(n.id, repo.get(n.id)!!.updatedAt, 500L)
+        clock = 4_000L
+        repo.setTags(n.id, listOf("work", "Work", " bad", "this one is too long", "Idea"))
+        val row = repo.get(n.id)!!
+        assertEquals(listOf("work", "Idea"), NoteFields.parseTags(row.tags))
+        assertEquals(4_000L, row.updatedAt)
+        assertTrue(row.dirty)
+    }
+
+    @Test fun picturesAreKeptButNotInTheList() = runTest {
+        val png = "data:image/png;base64,iVBORw0KGgo="
+        val n = repo.add("a", "![img01.png](img01.png)")
+        db.notes().markPushed(n.id, repo.get(n.id)!!.updatedAt, 500L)
+        clock = 4_000L
+        repo.setImages(n.id, mapOf("img01.png" to png, "bad name" to png, "img02.png" to "not a picture"))
+        assertEquals(mapOf("img01.png" to png), repo.imagesOf(n.id))
+        assertEquals(mapOf("img01.png" to png), repo.observeImages(n.id).first())
+        assertTrue(repo.get(n.id)!!.dirty)
+        assertEquals(4_000L, repo.get(n.id)!!.updatedAt)
+        assertEquals("the list leaves the pictures out", NoteFields.NO_IMAGES, alive().single().images)
+        assertEquals("a single note has them", repo.get(n.id)!!.images, NoteFields.imagesJson(mapOf("img01.png" to png)))
     }
 
     @Test fun deleteOfUnsyncedNoteRemovesTheRow() = runTest {

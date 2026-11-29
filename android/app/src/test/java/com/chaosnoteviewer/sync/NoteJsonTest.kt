@@ -49,10 +49,36 @@ class NoteJsonTest {
         assertNotNull(NoteJson.parse("$ok,\"starred\":false}"))
     }
 
+    @Test fun tagsAndPicturesTravel() {
+        val png = "data:image/png;base64,iVBORw0KGgo/+A=="
+        val n = NoteJson.parse(NoteJson.encode(note.copy(tags = """["work","Idea"]""", images = """{"img01.png":"$png"}""")))!!
+        assertEquals(listOf("work", "Idea"), n.tags)
+        assertEquals(mapOf("img01.png" to png), n.images)
+    }
+
+    @Test fun missingTagsAndPicturesAreNone() {
+        val old = """{"title":"a","description":"","completed":false,"position":1,"dueDate":null,"createdAt":1,"updatedAt":2}"""
+        assertEquals(emptyList<String>(), NoteJson.parse(old)!!.tags)
+        assertEquals(emptyMap<String, String>(), NoteJson.parse(old)!!.images)
+    }
+
+    // the same rules as desktop Sync.js _parse: of the wrong type the note is unreadable, a bad entry is dropped
+    @Test fun tagsAndPicturesOfAnotherTypeAreNotANote() {
+        val ok = """{"title":"a","description":"","completed":false,"position":1,"dueDate":null,"createdAt":1,"updatedAt":2"""
+        for (bad in listOf(
+            "\"tags\":\"work\"", "\"tags\":null", "\"tags\":[\"a\",5]", "\"tags\":{}",
+            "\"images\":[]", "\"images\":null", "\"images\":\"x\"", "\"images\":{\"img01.png\":5}",
+        ))
+            assertNull(bad, NoteJson.parse("$ok,$bad}"))
+        val n = NoteJson.parse("$ok,\"tags\":[\"ok\",\" spaced\",\"OK\"],\"images\":{\"a b\":\"data:image/png;base64,AA==\",\"x.png\":\"http://no\"}}")!!
+        assertEquals(listOf("ok"), n.tags)
+        assertEquals(emptyMap<String, String>(), n.images)
+    }
+
     @Test fun noDeadlineIsNull() = assertNull(NoteJson.parse(NoteJson.encode(note.copy(dueDate = null)))!!.dueDate)
 
     @Test fun theIdIsNotInsideTheJson() = assertEquals(
-        setOf("title", "description", "completed", "starred", "position", "dueDate", "createdAt", "updatedAt"),
+        setOf("title", "description", "completed", "starred", "tags", "images", "position", "dueDate", "createdAt", "updatedAt"),
         JSONObject(NoteJson.encode(note)).keys().asSequence().toSet(),
     )
 

@@ -2,6 +2,7 @@ package com.chaosnoteviewer.data
 
 import androidx.room.withTransaction
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
 import java.util.UUID
 
 // The only way the app changes notes. Every change bumps updated_at and sets dirty (queued for sync);
@@ -23,6 +24,10 @@ class NotesRepository(
     suspend fun dirtyCountNow(): Int = notes.dirtyCount()
 
     fun observe(id: String): Flow<NoteEntity?> = notes.observe(id)
+
+    // the pictures of a note (the list rows don't carry them, see NoteEntity.images)
+    suspend fun imagesOf(id: String): Map<String, String> = NoteFields.parseImages(notes.images(id))
+    fun observeImages(id: String): Flow<Map<String, String>> = notes.observeImages(id).map { NoteFields.parseImages(it) }
 
     suspend fun get(id: String): NoteEntity? = notes.get(id)
 
@@ -54,6 +59,14 @@ class NotesRepository(
 
     suspend fun setStarred(id: String, starred: Boolean) =
         notes.setStarred(id, starred, now())
+
+    // invalid tags are dropped (NoteFields.cleanTags)
+    suspend fun setTags(id: String, tags: List<String>) =
+        notes.setTags(id, NoteFields.tagsJson(tags), now())
+
+    // invalid entries are dropped (NoteFields.cleanImages)
+    suspend fun setImages(id: String, images: Map<String, String>) =
+        notes.setImages(id, NoteFields.imagesJson(images), now())
 
     // A note that was never on the server is removed, a synced one is hidden and queued for the sync.
     suspend fun delete(id: String) = db.withTransaction {
@@ -89,15 +102,17 @@ class NotesRepository(
 
     // ---- sync ----
 
-    // Before this app knew stars it read notes without them and moved its pull cursor past those notes, so the
-    // stars set on other devices were lost here for good. Once, the cursor goes back to the start: the next sync
-    // reads every note again and takes the stars over (applyRemote). Does nothing on a new install (no cursor).
-    suspend fun repairStarsOnce() {
-        if (state.get(StateKeys.STARS_PULLED) == "1") return
+    // Before this app knew stars, tags and pictures it read notes without them and moved its pull cursor past
+    // those notes, so what other devices set was lost here for good. Once, the cursor goes back to the start: the
+    // next sync reads every note again and takes those fields over (applyRemote). Does nothing on a new install
+    // (no cursor). The stars had their own run (STARS_PULLED), this one covers them too.
+    suspend fun repairPulledFieldsOnce() {
+        if (state.get(StateKeys.TAGS_IMAGES_PULLED) == "1") return
         db.withTransaction {
             state.clear(StateKeys.CURSOR_TS)
             state.clear(StateKeys.CURSOR_ID)
             state.set(SyncStateEntity(StateKeys.STARS_PULLED, "1"))
+            state.set(SyncStateEntity(StateKeys.TAGS_IMAGES_PULLED, "1"))
         }
     }
 
@@ -117,7 +132,8 @@ class NotesRepository(
                     notes.insert(
                         NoteEntity(
                             id = item.id, authorId = uid, title = n.title, description = n.description,
-                            completed = n.completed, starred = n.starred, position = n.position, dueDate = n.dueDate,
+                            completed = n.completed, starred = n.starred, tags = NoteFields.tagsJson(n.tags),
+                            images = NoteFields.imagesJson(n.images), position = n.position, dueDate = n.dueDate,
                             createdAt = n.createdAt, updatedAt = n.updatedAt, deletedAt = null,
                             dirty = false, remoteUpdatedAt = item.tsMs,
                         ),
@@ -127,16 +143,22 @@ class NotesRepository(
                 // the local version is newer or the same (e.g. our own push coming back)
                 local.updatedAt >= n.updatedAt -> if (!local.dirty) {
                     notes.setRemoteUpdatedAt(item.id, item.tsMs)
-                    // The same version, but with a star this phone did not know about when it first read the note
-                    // (before the update that brought stars): take it over. Nothing else differs, so the time stays.
-                    if (local.updatedAt == n.updatedAt && local.starred != n.starred) {
-                        notes.setStarredFromRemote(item.id, n.starred)
-                        changed++
+                    // The same version, but with a star, tags or pictures this phone did not know about when it first
+                    // read the note (before the update that brought them): take them over. Nothing else differs, so
+                    // the time stays. local comes from get(), so it has its pictures.
+                    if (local.updatedAt == n.updatedAt) {
+                        val tags = NoteFields.tagsJson(n.tags)
+                        val images = NoteFields.imagesJson(n.images)
+                        if (local.starred != n.starred || local.tags != tags || local.images != images) {
+                            notes.setFieldsFromRemote(item.id, n.starred, tags, images)
+                            changed++
+                        }
                     }
                 }
                 else -> {
                     notes.overwriteFromRemote(
-                        item.id, n.title, n.description, n.completed, n.starred, n.position, n.dueDate, n.updatedAt, item.tsMs,
+                        item.id, n.title, n.description, n.completed, n.starred, NoteFields.tagsJson(n.tags),
+                        NoteFields.imagesJson(n.images), n.position, n.dueDate, n.updatedAt, item.tsMs,
                     )
                     changed++
                 }
