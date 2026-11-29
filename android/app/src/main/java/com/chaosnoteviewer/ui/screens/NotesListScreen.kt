@@ -72,6 +72,13 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.foundation.layout.size
 import com.chaosnoteviewer.ui.NoteText
 import com.chaosnoteviewer.ui.TagList
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.material3.Switch
+import androidx.compose.runtime.saveable.rememberSaveable
+import com.chaosnoteviewer.data.Tags
+import com.chaosnoteviewer.ui.TagChip
 import com.chaosnoteviewer.data.NoteFields
 import com.chaosnoteviewer.ui.linkify
 import sh.calvin.reorderable.ReorderableItem
@@ -87,6 +94,9 @@ fun NotesListScreen(vm: NotesViewModel, syncVm: SyncViewModel, onOpenNote: (Stri
     var sortMenu by remember { mutableStateOf(false) }
     var moreMenu by remember { mutableStateOf(false) }
     var confirmDeleteCompleted by remember { mutableStateOf(false) }
+    // the tag filter row: open by the tag button, and shown anyway while tags are chosen (desktop tagBarShown)
+    var tagBarOpen by rememberSaveable { mutableStateOf(false) }
+    val tagBarShown = tagBarOpen || state.tagFilter.isNotEmpty()
 
     // Back closes the open drawer first
     BackHandler(enabled = drawer.isOpen) { scope.launch { drawer.close() } }
@@ -102,7 +112,7 @@ fun NotesListScreen(vm: NotesViewModel, syncVm: SyncViewModel, onOpenNote: (Stri
                     style = MaterialTheme.typography.titleLarge,
                     modifier = Modifier.padding(horizontal = 28.dp, vertical = 24.dp),
                 )
-                for (f in NoteFilter.entries)
+                for (f in NoteFilter.entries.filter { it != NoteFilter.IDEAS })
                     NavigationDrawerItem(
                         icon = { AppIcon(f.iconName) },
                         label = { Text(f.menuLabel) },
@@ -117,6 +127,15 @@ fun NotesListScreen(vm: NotesViewModel, syncVm: SyncViewModel, onOpenNote: (Stri
                     label = { Text("Calendar") },
                     selected = false,
                     onClick = { scope.launch { drawer.close() }; onOpenCalendar() },
+                    modifier = Modifier.padding(horizontal = 12.dp),
+                )
+                // under Calendar, like on desktop
+                NavigationDrawerItem(
+                    icon = { AppIcon(NoteFilter.IDEAS.iconName) },
+                    label = { Text(NoteFilter.IDEAS.menuLabel) },
+                    badge = { Text((state.counts[NoteFilter.IDEAS] ?: 0).toString()) },
+                    selected = state.filter == NoteFilter.IDEAS,
+                    onClick = { vm.setFilter(NoteFilter.IDEAS); scope.launch { drawer.close() } },
                     modifier = Modifier.padding(horizontal = 12.dp),
                 )
                 Spacer(Modifier.weight(1f))
@@ -164,6 +183,20 @@ fun NotesListScreen(vm: NotesViewModel, syncVm: SyncViewModel, onOpenNote: (Stri
                                 tint = if (state.starredFirst) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
                             )
                         }
+                        // choose tags to narrow the list; a tap while the row is shown closes it and turns the filter off
+                        IconButton(onClick = {
+                            if (tagBarShown) { tagBarOpen = false; vm.clearTagFilter() } else tagBarOpen = true
+                        }) {
+                            AppIcon(
+                                "tag",
+                                when {
+                                    state.tagFilter.isEmpty() -> if (tagBarShown) "Close the tag filter" else "Filter by tags"
+                                    state.tagInvert -> "Hiding tags: ${state.tagFilter.joinToString()}. Tap to turn the filter off"
+                                    else -> "Filtered by tags: ${state.tagFilter.joinToString()}. Tap to turn the filter off"
+                                },
+                                tint = if (tagBarShown) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                            )
+                        }
                         Box {
                             IconButton(onClick = { sortMenu = true }) {
                                 AppIcon("sort", "Sort")
@@ -193,6 +226,8 @@ fun NotesListScreen(vm: NotesViewModel, syncVm: SyncViewModel, onOpenNote: (Stri
             },
         ) { padding ->
             Column(Modifier.padding(padding).fillMaxSize()) {
+                if (tagBarShown)
+                    TagFilterBar(state, onToggle = vm::toggleTagFilter, onInvert = vm::setTagInvert)
                 // a forced order is on: show it, a tap goes back to your own order
                 if (state.dragLocked)
                     Row(Modifier.padding(horizontal = 12.dp)) {
@@ -228,6 +263,7 @@ private val NoteFilter.title: String
         NoteFilter.COMPLETED -> "Completed"
         NoteFilter.ALL -> "All notes"
         NoteFilter.IMPORTANT -> "Important"
+        NoteFilter.IDEAS -> "Ideas"
     }
 
 private val NoteFilter.menuLabel: String
@@ -242,7 +278,31 @@ private val NoteFilter.iconName: String
         NoteFilter.COMPLETED -> "check-circle"
         NoteFilter.ALL -> "list"
         NoteFilter.IMPORTANT -> "exclamation"
+        NoteFilter.IDEAS -> "bulb"
     }
+
+// Every known tag as a chip, a tap chooses or drops it (several can be chosen). At the right end a switch inverts
+// the filter: off, a note needs all the chosen tags, on, notes with any of them are hidden. Like desktop
+// shared/TagFilterBar.qml.
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun TagFilterBar(state: ListState, onToggle: (String) -> Unit, onInvert: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        FlowRow(
+            Modifier.weight(1f),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            state.knownTags.forEach { t ->
+                TagChip(t, selected = Tags.has(state.tagFilter, t), onClick = { onToggle(t) })
+            }
+        }
+        Column(Modifier.padding(start = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Switch(checked = state.tagInvert, onCheckedChange = onInvert)
+            Text("Invert", style = MaterialTheme.typography.labelSmall)
+        }
+    }
+}
 
 // Fields; picking the current forced field again flips its direction.
 @Composable
@@ -277,8 +337,12 @@ private fun SortMenu(state: ListState, expanded: Boolean, onDismiss: () -> Unit,
 private fun EmptyText(state: ListState) {
     val text = when {
         state.total == 0 -> "No notes yet.\nPress + to add one."
+        state.tagFilter.isNotEmpty() ->
+            if (state.tagInvert) "Every note here has one of the hidden tags." else "No note here has all the chosen tags."
         state.filter == NoteFilter.IMPORTANT ->
             "Nothing urgent.\nOpen notes that are overdue or due in the next ${NoteFilter.IMPORTANT_DAYS} days show up here."
+        state.filter == NoteFilter.IDEAS ->
+            "No ideas yet.\nGive a note the tag ${Tags.IDEA} and it shows up here."
         else -> "Nothing here"
     }
     Box(Modifier.fillMaxSize().padding(32.dp), contentAlignment = Alignment.Center) {

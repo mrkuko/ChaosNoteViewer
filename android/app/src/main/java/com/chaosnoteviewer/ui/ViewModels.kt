@@ -39,6 +39,10 @@ data class ListState(
     val sort: SortField = SortField.OWN,
     val desc: Boolean = false,
     val starredFirst: Boolean = false,
+    // the tag filter (kept while the app runs, not saved): chosen tags, inverted, and every known tag to choose from
+    val tagFilter: List<String> = emptyList(),
+    val tagInvert: Boolean = false,
+    val knownTags: List<String> = Tags.DEFAULTS,
     val startOfToday: Long = NoteQuery.startOfToday(),
     val loaded: Boolean = false,
     // notes the cloud no longer has (deleted on another device), shown with a warning
@@ -69,6 +73,9 @@ class NotesViewModel(
         if (f == NoteFilter.IMPORTANT) i else g
     }
     private val starredFirst = MutableStateFlow(false)
+    private val tagFilter = MutableStateFlow<List<String>>(emptyList())
+    private val tagInvert = MutableStateFlow(false)
+    private val tags = combine(tagFilter, tagInvert) { t, i -> t to i }
 
     // local midnight of today, emitted again right after each midnight (overdue / Important depend on it)
     private val today = flow {
@@ -82,10 +89,14 @@ class NotesViewModel(
         }
     }.distinctUntilChanged()
 
-    private val base: Flow<ListState> = combine(repo.alive, filter, combine(sort, starredFirst) { so, sf -> so to sf }, today, missing) { all, f, (so, sf), today, gone ->
+    private val base: Flow<ListState> = combine(
+        repo.alive, filter, combine(sort, starredFirst, tags) { so, sf, tg -> Triple(so, sf, tg) }, today, missing,
+    ) { all, f, (so, sf, tg), today, gone ->
         val (s, d) = so
+        val (chosen, invert) = tg
         ListState(
-            shown = NoteQuery.shown(all, f, s, d, today, starredFirst = sf),
+            shown = NoteQuery.shown(all, f, s, d, today, starredFirst = sf, tagFilter = chosen, tagInvert = invert),
+            tagFilter = chosen, tagInvert = invert, knownTags = Tags.known(all),
             total = all.size,
             completedCount = all.count { it.completed },
             counts = NoteFilter.entries.associateWith { fl -> all.count { NoteQuery.matches(it, fl, today) } },
@@ -110,6 +121,34 @@ class NotesViewModel(
             load(StateKeys.IMPORTANT_SORT_FIELD, StateKeys.IMPORTANT_SORT_DESC, true)?.let { importantSort.value = it }
             starredFirst.value = repo.getState(StateKeys.STARRED_FIRST) == "1"
         }
+        // a chosen tag that no note has any more leaves the filter (desktop collectTags)
+        viewModelScope.launch {
+            repo.alive.collect { all ->
+                val known = Tags.known(all)
+                tagFilter.update { chosen -> chosen.filter { Tags.has(known, it) } }
+            }
+        }
+    }
+
+    // a tap on a tag in the tag filter row chooses it or drops it
+    // (like a change of the view, it ends the ghosts of swiped rows)
+    fun toggleTagFilter(tag: String) {
+        endGhosts()
+        tagFilter.update { chosen ->
+            if (Tags.has(chosen, tag)) chosen.filterNot { it.equals(tag, ignoreCase = true) } else chosen + tag
+        }
+    }
+
+    fun setTagInvert(on: Boolean) {
+        endGhosts()
+        tagInvert.value = on
+    }
+
+    // closing the tag filter row turns the filter off
+    fun clearTagFilter() {
+        endGhosts()
+        tagFilter.value = emptyList()
+        tagInvert.value = false
     }
 
     fun setFilter(f: NoteFilter) {

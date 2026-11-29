@@ -135,4 +135,41 @@ class NoteQueryTest {
         assertEquals(SortField.UPCOMING, SortField.offeredIn(NoteFilter.IMPORTANT).first())
         assertFalse(SortField.UPCOMING in SortField.offeredIn(NoteFilter.OPEN))
     }
+
+    // ---- Ideas view and the tag filter (desktop AppController matchesView / matchesTags) ----
+
+    private fun tagged(title: String, position: Double, vararg tags: String, completed: Boolean = false) =
+        note(title, position, completed = completed).copy(tags = NoteFields.tagsJson(tags.toList()))
+
+    private val tagged = listOf(
+        tagged("work+home", 1.0, "work", "home"),
+        tagged("work", 2.0, "Work"),
+        tagged("idea", 3.0, "idea"),
+        tagged("doneIdea", 4.0, "Idea", completed = true),
+        tagged("none", 5.0),
+    )
+
+    private fun byTags(f: NoteFilter, chosen: List<String>, invert: Boolean = false) =
+        titles(NoteQuery.shown(tagged, f, SortField.OWN, false, today, collator, tagFilter = chosen, tagInvert = invert))
+
+    @Test fun ideasShowsEveryNoteTaggedIdeaCompletedOrNot() =
+        assertEquals(listOf("idea", "doneIdea"), shown(tagged, NoteFilter.IDEAS))
+
+    @Test fun noTagsChosenIsNoFilter() =
+        assertEquals(listOf("work+home", "work", "idea", "none"), byTags(NoteFilter.OPEN, emptyList()))
+
+    @Test fun aNoteNeedsAllTheChosenTagsComparedWithoutCase() {
+        assertEquals(listOf("work+home", "work"), byTags(NoteFilter.OPEN, listOf("WORK")))
+        assertEquals(listOf("work+home"), byTags(NoteFilter.OPEN, listOf("work", "home")))
+    }
+
+    @Test fun invertHidesNotesWithAnyChosenTag() {
+        assertEquals(listOf("idea", "none"), byTags(NoteFilter.OPEN, listOf("work"), invert = true))
+        assertEquals(listOf("none"), byTags(NoteFilter.OPEN, listOf("home", "Work", "Idea"), invert = true))
+    }
+
+    @Test fun theTagFilterWorksOnTopOfTheView() {
+        assertEquals(listOf("doneIdea"), byTags(NoteFilter.COMPLETED, listOf("idea")))
+        assertEquals(listOf("idea", "doneIdea"), byTags(NoteFilter.IDEAS, listOf("work"), invert = true))
+    }
 }

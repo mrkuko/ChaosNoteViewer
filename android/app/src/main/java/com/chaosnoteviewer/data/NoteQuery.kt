@@ -11,7 +11,9 @@ enum class NoteFilter(val label: String) {
     COMPLETED("Completed"),
     ALL("All"),
     // open and overdue, or due within IMPORTANT_DAYS days (today included)
-    IMPORTANT("Important");
+    IMPORTANT("Important"),
+    // every note with the tag Idea (Tags.IDEA, compared without case), completed or not
+    IDEAS("Ideas");
 
     companion object {
         const val IMPORTANT_DAYS = 3
@@ -53,6 +55,15 @@ object NoteQuery {
         NoteFilter.ALL -> true
         NoteFilter.IMPORTANT -> !n.completed && n.dueDate != null &&
             n.dueDate < startOfToday + NoteFilter.IMPORTANT_DAYS * DAY_MS
+        NoteFilter.IDEAS -> Tags.has(NoteFields.parseTags(n.tags), Tags.IDEA)
+    }
+
+    // The tag filter on top of the view, like desktop AppController.matchesTags: a note needs all the chosen tags,
+    // or with [invert] none of them. Nothing chosen = no filter. Compared without case.
+    fun matchesTags(n: NoteEntity, chosen: List<String>, invert: Boolean): Boolean {
+        if (chosen.isEmpty()) return true
+        val have = NoteFields.parseTags(n.tags)
+        return if (invert) chosen.none { Tags.has(have, it) } else chosen.all { Tags.has(have, it) }
     }
 
     // deadline day before today and still open
@@ -69,8 +80,10 @@ object NoteQuery {
         startOfToday: Long,
         collator: Collator = Collator.getInstance(),
         starredFirst: Boolean = false,
+        tagFilter: List<String> = emptyList(),
+        tagInvert: Boolean = false,
     ): List<NoteEntity> {
-        val rows = notes.filter { matches(it, filter, startOfToday) }
+        val rows = notes.filter { matches(it, filter, startOfToday) && matchesTags(it, tagFilter, tagInvert) }
         // a stable partition after the sort: starred notes lead, each part keeps the chosen order
         fun lead(l: List<NoteEntity>) = if (starredFirst) l.sortedByDescending { it.starred } else l
         if (sort == SortField.OWN)
