@@ -11,5 +11,8 @@
     "firebase": "^13.2.0",
     "firebase-tools": "^15.35.0"
   },
-  "private": true
+  "private": true,
+  "overrides": {
+    "@grpc/grpc-js": "^1.14.5"
+  }
 }
