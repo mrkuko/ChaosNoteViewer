@@ -33,6 +33,12 @@
 - **Stars.** Star the notes that matter. Stars sync between your devices, and the *Starred first* switch puts them on
   top of whatever order you chose.
 - **Your order or sorted.** Drag notes into your own order, or sort them by name, deadline or creation date.
+- **Tags.** Give a note a few short tags, picked from the ones your other notes already have. Tags sync with the note.
+- **Markdown.** The description understands headings, lists and task lists, tables, quotes, code, bold, italic and
+  strikethrough. Links stay clickable.
+- **Pictures.** Paste a picture into a note with Ctrl+V on the desktop, or from the clipboard or the keyboard on
+  Android. It is shrunk, kept with the note and synced encrypted like the text. The text only names it, for example
+  `![img01.png](img01.png)`, so the description stays readable.
 
 **Staying on top of deadlines**
 
@@ -43,6 +49,9 @@
 - **Reminders** (Android). Every morning around 8:00, one notification for each note due today or overdue, with a
   **Done** button. No permanent "you have N notes" nagging.
 - **Filters.** Open, completed, all and important notes, each with its count.
+- **Filter by tags.** Choose one or several tags to narrow the list. The *Invert* switch turns it round and hides the
+  notes that have them.
+- **Ideas.** Every note tagged *Idea* gathers in its own view, finished or not.
 
 **Your data**
 
@@ -85,6 +94,16 @@
     <td align="center"><img src="docs/images/android/widget.png" alt="Home screen widget" width="240"><br>Home screen widget</td>
     <td align="center"><img src="docs/images/android/key.png" alt="Encryption key" width="240"><br>Your encryption key</td>
     <td align="center"><img src="docs/images/android/sync.png" alt="Sync" width="240"><br>Sync status</td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/images/android/tags-list.png" alt="Notes with tags" width="240"><br>Tags on every note</td>
+    <td align="center"><img src="docs/images/android/tag-filter.png" alt="Filter by tag" width="240"><br>Filter by tags</td>
+    <td align="center"><img src="docs/images/android/ideas.png" alt="Ideas view" width="240"><br>Ideas</td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/images/android/markdown-picture.png" alt="A note with a picture, a list and a table" width="240"><br>Markdown and pictures</td>
+    <td align="center"><img src="docs/images/android/edit-tags.png" alt="Editing tags" width="240"><br>Editing a note with tags</td>
+    <td></td>
   </tr>
 </table>
 

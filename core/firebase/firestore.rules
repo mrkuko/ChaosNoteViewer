@@ -10,7 +10,8 @@ service cloud.firestore {
         allow create, update: if isOwner(uid)
           && request.resource.data.serverUpdatedAt == request.time  // pull cursor must be server time
           && request.resource.data.content is string
-          && request.resource.data.content.size() < 200000;
+          // a note with pictures (005_images.sql) is up to about 870 000 characters encrypted, a document holds 1 MiB
+          && request.resource.data.content.size() < 1000000;
         // A client deletes a note for real once the user removed it. There are no tombstones: devices that
         // still have it find out by comparing with the server and offer to upload it again.
         allow delete: if isOwner(uid);
