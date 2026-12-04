@@ -3,5 +3,11 @@ garbage/*
 build/
 node_modules/
 *-debug.log
-
 _*
+
+# Ignore log files from aqtinstall
+desktop/aqtinstall.log
+
+# IDE files
+.vscode/
+
