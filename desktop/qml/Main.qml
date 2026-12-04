@@ -526,6 +526,7 @@ ApplicationWindow {
                 wrapMode: Text.Wrap
                 font.pointSize: 12
                 text: root.updateWaiting ? qsTr("Finishing the sync…")
+                    : updater.state === "done" && updater.kind === "msi" ? qsTr("Version %1 is ready to install. The app closes, the Windows installer updates it and starts it again.").arg(updater.version)
                     : updater.state === "done" ? qsTr("Version %1 is installed.").arg(updater.version)
                     : qsTr("Installing version %1…").arg(updater.version)
             }
@@ -534,14 +535,14 @@ ApplicationWindow {
                 horizontalAlignment: Text.AlignHCenter
                 wrapMode: Text.Wrap
                 opacity: 0.7
-                visible: updater.state === "installing" && updater.kind !== "appimage"
+                visible: updater.state === "installing" && updater.kind !== "appimage" && updater.kind !== "msi"
                 text: qsTr("Your system asks for your password.")
             }
             TextButton {
                 Layout.alignment: Qt.AlignHCenter
                 visible: updater.state === "done"
                 primary: true
-                text: qsTr("Click to restart")
+                text: updater.kind === "msi" ? qsTr("Install and restart") : qsTr("Click to restart")
                 onClicked: updater.restart()
             }
             Label {

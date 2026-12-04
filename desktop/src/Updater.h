@@ -17,6 +17,8 @@ class QProcess;
 //   deb, rpm, arch   a Linux package: the new package of the same kind, installed with the system's package tool
 //                    through pkexec (the system asks for the password)
 //   appimage         the AppImage replaces itself (same path, the file is swapped in one step)
+//   msi              Windows installer: Windows can't replace the running program, so "done" comes at once and
+//                    restart() quits, runs the new MSI and starts the app again (packaging/windows/make-msi.ps1)
 //   no file          portable tar.gz or zip, built from source: no install, the app only links to the release
 // The shared update check (AppController.update) decides WHAT to offer, this class only fetches and installs it.
 // prepare() downloads the file in the background and checks it against the release's SHA256SUMS. Only then the
@@ -36,16 +38,18 @@ class Updater : public QObject
 public:
     explicit Updater(QObject *parent = nullptr);
 
-    // The kind this copy can update itself as: "deb", "rpm", "arch", "appimage" or "". marker is the content of
+    // The kind this copy can update itself as: "deb", "rpm", "arch", "appimage", "msi" or "". marker is the content of
     // install-kind ("" without the file), appImage is $APPIMAGE (set by the AppImage runtime). A kind whose tools are
     // missing on this system (pkexec, apt-get, dnf, pacman) gives "".
     static QString kindOf(const QString &marker, const QString &appImage);
     // the release file for a kind, version ("0.3.0") and CPU (QSysInfo::currentCpuArchitecture()), "" when none
     static QString assetName(const QString &kind, const QString &version, const QString &cpu);
+    // the PowerShell script restart() runs for an MSI: wait for process pid to end, install msi, start program
+    static QString msiRestartScript(const QString &msi, const QString &program, qint64 pid, const QString &log);
 
     QString kind() const { return m_kind; }
-    // "" nothing to do, "downloading", "ready" (downloaded and checked), "installing", "done" (restart to use it),
-    // "failed" (error says why)
+    // "" nothing to do, "downloading", "ready" (downloaded and checked), "installing", "done" (restart to use it,
+    // for an MSI: restart to install it), "failed" (error says why)
     QString state() const { return m_state; }
     QString error() const { return m_error; }
     QString version() const { return m_version; }

@@ -94,6 +94,16 @@ through `pkexec` and the system's package tool (`apt-get`, `dnf`, `pacman`), an 
 "Click to restart" starts the new version. A package also updates the Plasma widget, which Plasma loads after it
 restarts (the app offers "Restart Plasma"). The widget itself only shows the notice with the link.
 
+On Windows the MSI writes `install-kind` too (`msi`, by `packaging/windows/make-msi.ps1`). Windows can't replace a
+running program, so "Install and restart" quits the app, a hidden PowerShell runs the new installer (`msiexec /passive`,
+per user, no administrator rights) and starts the app again. The portable zip only links to the release.
+
+`tests/updater` is a small driver around `src/Updater.cpp` that offers a version from a folder of release files and
+installs it like the app. `.github/workflows/test-windows-update.yml` uses it on a Windows runner: install 0.0.1,
+start the app, update to 0.0.2, refuse a damaged download, uninstall. It runs when a tag `test-windows-<anything>` is
+pushed and publishes nothing. On Linux the same driver was run in Docker containers (Ubuntu, Fedora, Arch) against
+the real packages of a release.
+
 ### Code layout: one app, two launchers
 
 All app logic is written once, in `shared/`: `AppController.qml` (notes, account, encryption key, sync, as

@@ -66,6 +66,10 @@ QString Updater::kindOf(const QString &marker, const QString &appImage)
         || (kind == QLatin1String("rpm") && hasProgram(QStringLiteral("dnf")))
         || (kind == QLatin1String("arch") && hasProgram(QStringLiteral("pacman"))))
         return kind;
+#elif defined(Q_OS_WIN)
+    Q_UNUSED(appImage)
+    if (marker.trimmed() == QLatin1String("msi") && hasProgram(QStringLiteral("msiexec")))
+        return QStringLiteral("msi");
 #else
     Q_UNUSED(marker)
     Q_UNUSED(appImage)
@@ -86,6 +90,8 @@ QString Updater::assetName(const QString &kind, const QString &version, const QS
         return QStringLiteral("chaosnoteviewer-%1-1-%2.pkg.tar.zst").arg(version, arm ? "aarch64" : "x86_64");
     if (kind == QLatin1String("appimage"))
         return QStringLiteral("ChaosNoteViewer-%1-linux-%2.AppImage").arg(version, arm ? "aarch64" : "x86_64");
+    if (kind == QLatin1String("msi") && !arm)
+        return QStringLiteral("ChaosNoteViewer-%1-windows-x64.msi").arg(version);
     return {};
 }
 
@@ -238,6 +244,11 @@ void Updater::install()
 {
     if (m_state != QLatin1String("ready"))
         return;
+    // Windows does not let a running program's files be replaced: the installer runs at the restart, see restart()
+    if (m_kind == QLatin1String("msi")) {
+        setState(QStringLiteral("done"));
+        return;
+    }
     setState(QStringLiteral("installing"));
 
     if (m_kind == QLatin1String("appimage")) {
@@ -315,8 +326,40 @@ void Updater::installed(int exitCode)
              : tr("The installation failed: %1").arg(last));
 }
 
+QString Updater::msiRestartScript(const QString &msi, const QString &program, qint64 pid, const QString &log)
+{
+    // single-quoted PowerShell strings: a ' is written twice. Windows paths can't contain ", so they are safe inside
+    // the msiexec command line in double quotes.
+    const auto quoted = [](QString text) { return QLatin1Char('\'') + text.replace(QLatin1Char('\''), QStringLiteral("''")) + QLatin1Char('\''); };
+    const QString args = QStringLiteral("/i \"%1\" /passive /norestart /l*v \"%2\"").arg(msi, log);
+    return QStringLiteral(
+               "Wait-Process -Id %1 -Timeout 60 -ErrorAction SilentlyContinue\n"
+               "$p = Start-Process -FilePath 'msiexec.exe' -ArgumentList %2 -Wait -PassThru\n"
+               "Remove-Item -LiteralPath %3 -ErrorAction SilentlyContinue\n"
+               "Start-Process -FilePath %4\n"
+               "exit $p.ExitCode\n")
+        .arg(QString::number(pid), quoted(args), quoted(msi), quoted(program));
+}
+
 void Updater::restart()
 {
+    if (m_kind == QLatin1String("msi")) {
+        // a hidden PowerShell waits until this app has quit, runs the installer (progress bar only, no questions, no
+        // administrator rights: the MSI is per user), deletes the download and starts the app again
+        const QString script = msiRestartScript(QDir::toNativeSeparators(filePath()), QDir::toNativeSeparators(m_program),
+                                                QCoreApplication::applicationPid(),
+                                                QDir::toNativeSeparators(downloadDir() + QStringLiteral("/msiexec.log")));
+        const QByteArray utf16(reinterpret_cast<const char *>(script.utf16()), script.size() * 2);
+        if (QProcess::startDetached(QStringLiteral("powershell.exe"),
+                                    {QStringLiteral("-NoProfile"), QStringLiteral("-NonInteractive"),
+                                     QStringLiteral("-ExecutionPolicy"), QStringLiteral("Bypass"),
+                                     QStringLiteral("-WindowStyle"), QStringLiteral("Hidden"),
+                                     QStringLiteral("-EncodedCommand"), QString::fromLatin1(utf16.toBase64())}))
+            QCoreApplication::quit();
+        else
+            setState(QStringLiteral("failed"), tr("Could not start the installer."));
+        return;
+    }
     const QString program = m_kind == QLatin1String("appimage") ? m_appImage : m_program;
     if (QProcess::startDetached(program, {}))
         QCoreApplication::quit();

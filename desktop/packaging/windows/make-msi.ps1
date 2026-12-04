@@ -44,6 +44,14 @@ function Write-Folder([string]$dir, [System.Text.StringBuilder]$sb, [string]$ind
 }
 $tree = [System.Text.StringBuilder]::new()
 Write-Folder $AppDir $tree '      '
+# install-kind next to the program tells the app's updater (src/Updater.cpp) that this copy came from the MSI. It is
+# not in AppDir: the portable zip made from the same folder has none.
+$marker = Join-Path $OutDir 'install-kind'
+[IO.File]::WriteAllText($marker, "msi`n")
+$script:n++
+$components.Add("c$script:n")
+$markerSrc = [System.Security.SecurityElement]::Escape($marker)
+[void]$tree.AppendLine("      <Component Id=`"c$script:n`"><File Id=`"f$script:n`" Source=`"$markerSrc`" Name=`"install-kind`" KeyPath=`"yes`" /></Component>")
 $refs = ($components | ForEach-Object { "      <ComponentRef Id=`"$_`" />" }) -join "`n"
 $files = Join-Path $OutDir 'Files.wxs'
 @"
@@ -65,6 +73,6 @@ $wix = Get-Command wix -ErrorAction SilentlyContinue
 $wix = if ($wix) { $wix.Source } else { [IO.Path]::Combine($HOME, '.dotnet', 'tools', 'wix') }
 & $wix build -arch x64 -d "Version=$Version" -d "Icon=$icon" (Join-Path $here 'chaosnoteviewer.wxs') $files -o $msi
 if ($LASTEXITCODE -ne 0) { throw 'wix build failed' }
-Remove-Item $files
+Remove-Item $files, $marker
 Remove-Item -ErrorAction SilentlyContinue ([IO.Path]::ChangeExtension($msi, '.wixpdb'))
 Write-Host $msi

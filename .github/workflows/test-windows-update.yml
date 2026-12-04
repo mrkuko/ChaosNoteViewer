@@ -1,0 +1,148 @@
+name: Test Windows update
+run-name: Test Windows update ${{ github.ref_name }}
+
+# Installs and updates the Windows installer on a real Windows machine, the way the tray app does it, and publishes
+# nothing. Push a tag test-windows-<anything> on the desktop branch (delete it afterwards). The update goes through
+# desktop/tests/updater, a small driver around the app's own src/Updater.cpp:
+#   0.0.1 installed per user -> the app starts and makes its database -> the driver finds 0.0.2, checks its download
+#   against SHA256SUMS, quits and the installer runs (exactly what "Install and restart" does) -> 0.0.2 installed once,
+#   the driver started again -> uninstall removes the program and keeps the notes.
+on:
+  push:
+    tags: ['test-windows-*']
+
+permissions:
+  contents: read
+
+env:
+  QT_VERSION: '6.8.3'
+
+jobs:
+  msi-update:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Qt ${{ env.QT_VERSION }}
+        run: |
+          python -m pip install --quiet aqtinstall
+          python -m aqt install-qt windows desktop $env:QT_VERSION win64_msvc2022_64 -O C:\Qt
+          if ($LASTEXITCODE -ne 0) { throw 'Qt download failed' }
+          "QT_ROOT=C:\Qt\$env:QT_VERSION\msvc2022_64" | Out-File -FilePath $env:GITHUB_ENV -Append
+
+      - name: Build the app and the update test driver
+        run: |
+          $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * `
+                -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+          cmd /c "`"$vs\VC\Auxiliary\Build\vcvars64.bat`" >nul && set" | ForEach-Object {
+            if ($_ -match '^([^=]+)=(.*)$') { Set-Item -Path "Env:$($Matches[1])" -Value $Matches[2] }
+          }
+          $env:CHAOS_NO_LOCAL_CONFIG = '1'
+          cmake -S desktop -B build -G Ninja -DCMAKE_BUILD_TYPE=Release "-DCMAKE_PREFIX_PATH=$env:QT_ROOT"
+          if ($LASTEXITCODE -ne 0) { throw 'cmake configure failed' }
+          cmake --build build
+          if ($LASTEXITCODE -ne 0) { throw 'build failed' }
+          cmake -S desktop/tests/updater -B build-updtest -G Ninja -DCMAKE_BUILD_TYPE=Release "-DCMAKE_PREFIX_PATH=$env:QT_ROOT"
+          if ($LASTEXITCODE -ne 0) { throw 'cmake configure of the driver failed' }
+          cmake --build build-updtest
+          if ($LASTEXITCODE -ne 0) { throw 'driver build failed' }
+
+      - name: Two installers, 0.0.1 and 0.0.2
+        run: |
+          New-Item -ItemType Directory dist-app | Out-Null
+          Copy-Item build\chaosnoteviewer.exe dist-app\
+          & "$env:QT_ROOT\bin\windeployqt.exe" --release --qmldir desktop\qml dist-app\chaosnoteviewer.exe
+          if ($LASTEXITCODE -ne 0) { throw 'windeployqt failed' }
+          Copy-Item LICENSE dist-app\
+          dotnet tool install --global wix --version 5.0.2
+          if ($LASTEXITCODE -ne 0) { throw 'WiX install failed' }
+          & desktop\packaging\windows\make-msi.ps1 -Version 0.0.1 -AppDir dist-app -OutDir old
+          & desktop\packaging\windows\make-msi.ps1 -Version 0.0.2 -AppDir dist-app -OutDir new
+          # SHA256SUMS the way sha256sum writes it
+          Get-ChildItem new -File | ForEach-Object {
+            '{0}  {1}' -f (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower(), $_.Name
+          } | Set-Content -Encoding ascii new\SHA256SUMS
+          Get-ChildItem old, new | Format-Table Name, Length
+
+      - name: Install 0.0.1 for this user
+        run: |
+          $p = Start-Process msiexec -ArgumentList '/i', "`"$PWD\old\ChaosNoteViewer-0.0.1-windows-x64.msi`"", '/qn', '/l*v', "`"$PWD\install.log`"" -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "msiexec failed with $($p.ExitCode)" }
+          $dir = "$env:LOCALAPPDATA\Programs\ChaosNoteViewer"
+          if (-not (Test-Path "$dir\chaosnoteviewer.exe")) { throw "no $dir\chaosnoteviewer.exe" }
+          if ((Get-Content "$dir\install-kind" -Raw).Trim() -ne 'msi') { throw 'install-kind is not msi' }
+          $apps = @(Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*' -ErrorAction SilentlyContinue |
+                    Where-Object DisplayName -eq 'Chaos Note Viewer')
+          if ($apps.Count -ne 1 -or $apps[0].DisplayVersion -ne '0.0.1') { throw "installed: $($apps | Out-String)" }
+          if (-not (Test-Path "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\Chaos Note Viewer.lnk")) { throw 'no Start menu entry' }
+          "0.0.1 installed in $dir"
+
+      - name: The installed app starts and keeps its notes in APPDATA
+        run: |
+          $app = Start-Process "$env:LOCALAPPDATA\Programs\ChaosNoteViewer\chaosnoteviewer.exe" -PassThru
+          Start-Sleep -Seconds 15
+          if ($app.HasExited) { throw "the app quit with $($app.ExitCode)" }
+          $db = Get-ChildItem "$env:APPDATA\chaosnoteviewer\QML\OfflineStorage\Databases\*.sqlite" -ErrorAction SilentlyContinue
+          Stop-Process -Id $app.Id
+          if (-not $db) { throw 'no notes database in APPDATA\chaosnoteviewer (SQLite driver missing?)' }
+          "database: $($db.FullName)"
+
+      - name: Update to 0.0.2 the way the app does
+        run: |
+          $dir = "$env:LOCALAPPDATA\Programs\ChaosNoteViewer"
+          # the driver sits next to the installed program so it reads its install-kind and uses its Qt libraries
+          Copy-Item build-updtest\updtest.exe $dir\
+          Remove-Item "$env:TEMP\updtest-restarted.txt" -ErrorAction SilentlyContinue
+          & "$dir\updtest.exe" 0.0.2 "$PWD\new"
+          if ($LASTEXITCODE -ne 0) { throw "the driver ended with $LASTEXITCODE" }
+          # the installer runs after the driver has quit: wait for it and for the restart
+          $deadline = (Get-Date).AddMinutes(4)
+          do {
+            Start-Sleep -Seconds 5
+            $apps = @(Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*' -ErrorAction SilentlyContinue |
+                      Where-Object DisplayName -eq 'Chaos Note Viewer')
+            $restarted = Test-Path "$env:TEMP\updtest-restarted.txt"
+          } until (($apps.Count -eq 1 -and $apps[0].DisplayVersion -eq '0.0.2' -and $restarted) -or (Get-Date) -gt $deadline)
+          $log = "$env:LOCALAPPDATA\updtest\cache\updates\msiexec.log"
+          if (Test-Path $log) { Get-Content $log -Tail 15 }
+          if ($apps.Count -ne 1) { throw "$($apps.Count) entries in Installed apps: $($apps | Out-String)" }
+          if ($apps[0].DisplayVersion -ne '0.0.2') { throw "still $($apps[0].DisplayVersion)" }
+          if (-not $restarted) { throw 'the app was not started again' }
+          if ((Get-Content "$dir\install-kind" -Raw).Trim() -ne 'msi') { throw 'install-kind is not msi after the update' }
+          if (Test-Path "$env:LOCALAPPDATA\updtest\cache\updates\ChaosNoteViewer-0.0.2-windows-x64.msi") { throw 'the download was not removed' }
+          "updated to 0.0.2, started again from $(Get-Content "$env:TEMP\updtest-restarted.txt")"
+
+      - name: A damaged download is refused
+        run: |
+          $dir = "$env:LOCALAPPDATA\Programs\ChaosNoteViewer"
+          New-Item -ItemType Directory bad | Out-Null
+          Copy-Item new\* bad\
+          (Get-Content bad\SHA256SUMS) | ForEach-Object { ($(if ($_[0] -eq '0') { '1' } else { '0' })) + $_.Substring(1) } |
+            Set-Content -Encoding ascii bad\SHA256SUMS
+          & "$dir\updtest.exe" 0.0.2 "$PWD\bad"
+          if ($LASTEXITCODE -ne 1) { throw "expected the driver to fail, it ended with $LASTEXITCODE" }
+
+      - name: Uninstall removes the program and keeps the notes
+        run: |
+          $dir = "$env:LOCALAPPDATA\Programs\ChaosNoteViewer"
+          Remove-Item "$dir\updtest.exe"
+          $p = Start-Process msiexec -ArgumentList '/x', "`"$PWD\new\ChaosNoteViewer-0.0.2-windows-x64.msi`"", '/qn', '/l*v', "`"$PWD\uninstall.log`"" -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "msiexec /x failed with $($p.ExitCode)" }
+          if (Test-Path "$dir\chaosnoteviewer.exe") { throw 'the program is still there' }
+          $apps = @(Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*' -ErrorAction SilentlyContinue |
+                    Where-Object DisplayName -eq 'Chaos Note Viewer')
+          if ($apps.Count -ne 0) { throw 'still in Installed apps' }
+          if (-not (Test-Path "$env:APPDATA\chaosnoteviewer")) { throw 'the notes folder was removed' }
+          "uninstalled, notes kept in $env:APPDATA\chaosnoteviewer"
+
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: logs
+          path: |
+            *.log
+            ~/AppData/Local/updtest/cache/updates/*.log
+          if-no-files-found: ignore
