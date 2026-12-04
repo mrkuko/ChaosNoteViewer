@@ -119,3 +119,21 @@ Release Desktop) builds everything as artifacts with the files' version, without
 The widget package can also be made locally: `sh packaging/make-plasmoid.sh 0.2.0 dist`, then
 `kpackagetool6 -t Plasma/Applet -i dist/ChaosNoteViewer-plasmoid-0.2.0.plasmoid` (`-u` to upgrade). It never contains
 the key of your own `firebase.local.json`.
+
+The Linux packages can be made locally as well. They need the Qt the app is built with, `linuxdeploy` and
+`linuxdeploy-plugin-qt` on PATH, and `nfpm` (or Docker). From `desktop/`:
+
+```sh
+cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release && cmake --build build
+QMAKE=/path/to/qt/bin/qmake sh packaging/make-appdir.sh build AppDir
+sh packaging/make-tarball.sh 0.2.0 x86_64 AppDir dist
+sh packaging/make-plasmoid.sh 0.2.0 dist
+sh packaging/build-packages.sh 0.2.0 x86_64 dist/ChaosNoteViewer-0.2.0-linux-x86_64.tar.gz \
+    dist/ChaosNoteViewer-plasmoid-0.2.0.plasmoid dist
+```
+
+`make-appdir.sh` puts the app, the Qt libraries and Qt's SQLite driver (the notes database needs it) into an AppDir.
+`make-tarball.sh` turns it into the portable `tar.gz`. `build-packages.sh` makes the `.deb`, `.rpm` and Arch package from
+the `tar.gz` and the widget. A package installs the tray app in `/opt/chaosnoteviewer` (started as `chaosnoteviewer`), the
+menu entry, the icon and the widget for every user (`/usr/share/plasma/plasmoids`). A widget installed with
+`kpackagetool6` in your home folder wins over the one from the package. The definition is `packaging/nfpm.yaml`.

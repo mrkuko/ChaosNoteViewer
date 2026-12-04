@@ -1,0 +1,81 @@
+# One definition for the .deb, .rpm and Arch package (nfpm). Run through packaging/build-packages.sh, which stages the
+# files under build/pkgroot first (nfpm does not expand variables in `src`, hence the fixed paths) and adds the long
+# list of files to `contents` (kept last in this file for that).
+# The tray app brings its own Qt (from the portable build), the system only gives the libraries below.
+name: chaosnoteviewer
+arch: ${NFPM_ARCH}
+platform: linux
+version: ${VERSION}
+section: utils
+priority: optional
+maintainer: mrkuko <emanuelcisar@gmail.com>
+description: |
+  Notes with deadlines in the tray and as a Plasma widget, synced end-to-end encrypted through your own Firebase
+  project. Brings its own Qt libraries.
+vendor: mrkuko
+homepage: https://github.com/mrkuko/ChaosNoteViewer
+license: GPL-3.0-or-later
+
+# What the bundled Qt takes from the system: OpenGL/EGL (glvnd), X11/xcb, fontconfig, freetype, and com_err and
+# gpg-error for the bundled Kerberos and gcrypt libraries (found with ldd over everything in /opt/chaosnoteviewer in
+# clean containers). GLIBC_MIN is the glibc of the build machine, set by build-packages.sh: 2.35 for x86_64
+# (Ubuntu 22.04), 2.39 for aarch64 (Ubuntu 24.04).
+depends:
+  - libc6 (>= ${GLIBC_MIN})
+  - libgl1
+  - libegl1
+  - libopengl0
+  - libglx0
+  - libx11-6
+  - libx11-xcb1
+  - libxcb1
+  - libfontconfig1
+  - libfreetype6
+  - libcom-err2
+  - libgpg-error0
+overrides:
+  rpm:
+    depends:
+      - glibc >= ${GLIBC_MIN}
+      - libglvnd-glx
+      - libglvnd-egl
+      - libglvnd-opengl
+      - libX11
+      - libX11-xcb
+      - libxcb
+      - fontconfig
+      - freetype
+      - libcom_err
+      - libgpg-error
+  archlinux:
+    depends:
+      - glibc>=${GLIBC_MIN}
+      - libglvnd
+      - libx11
+      - libxcb
+      - fontconfig
+      - freetype2
+      - e2fsprogs
+      - libgpg-error
+
+contents:
+  - src: /opt/chaosnoteviewer/bin/chaosnoteviewer
+    dst: /usr/bin/chaosnoteviewer
+    type: symlink
+  - src: build/pkgroot/chaosnoteviewer.desktop
+    dst: /usr/share/applications/chaosnoteviewer.desktop
+    file_info:
+      mode: 0644
+  - src: build/pkgroot/chaosnoteviewer.png
+    dst: /usr/share/icons/hicolor/512x512/apps/chaosnoteviewer.png
+    file_info:
+      mode: 0644
+  - src: build/pkgroot/LICENSE
+    dst: /usr/share/licenses/chaosnoteviewer/LICENSE
+    file_info:
+      mode: 0644
+  # build-packages.sh appends here, one entry per directory and file (type: tree is not used because nfpm writes the
+  # mode of its directories wrongly into Arch packages and pacman then warns on every upgrade):
+  #   /opt/chaosnoteviewer                                       the tray app with its Qt libraries
+  #   /usr/share/plasma/plasmoids/org.kde.plasma.chaosnoteviewer   the Plasma widget, for every user. A copy installed
+  #     with kpackagetool6 in ~/.local/share/plasma/plasmoids wins over it. Without Plasma these files are unused.
