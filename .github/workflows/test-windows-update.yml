@@ -124,6 +124,9 @@ jobs:
             Set-Content -Encoding ascii bad\SHA256SUMS
           & "$dir\updtest.exe" 0.0.2 "$PWD\bad"
           if ($LASTEXITCODE -ne 1) { throw "expected the driver to fail, it ended with $LASTEXITCODE" }
+          # the expected failure must not fail the step (GitHub takes the last exit code of a pwsh step)
+          "refused as it should be"
+          exit 0
 
       - name: Uninstall removes the program and keeps the notes
         run: |
