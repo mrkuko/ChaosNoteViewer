@@ -5,8 +5,9 @@ run-name: Release ${{ github.ref_name }}
 # archives and .deb/.rpm/Arch packages (x86_64 and aarch64) and the Plasma widget and attach them to a GitHub release.
 #   desktop-vX.Y.0   full release, created as a DRAFT: review the notes, then publish it
 #   desktop-vX.Y.Z   (Z > 0) nightly build: published at once as a pre-release
-# "Run workflow" (workflow_dispatch) on the desktop branch builds everything as artifacts and makes no release: use it to
-# try the pipeline. No secrets are needed: nothing is signed, and no Firebase key is built in (every user enters their own).
+# workflow_dispatch builds everything as artifacts and makes no release. GitHub only offers its "Run workflow" button for
+# workflows that are on the default branch (main), so here it needs the API. To try the pipeline, push a nightly tag.
+# No secrets are needed: nothing is signed, and no Firebase key is built in (every user enters their own).
 on:
   push:
     tags: ['desktop-v*']
@@ -127,7 +128,9 @@ jobs:
 
       # the same AppDir as a portable archive, also the input of the packages job
       - name: tar.gz
-        run: sh desktop/packaging/make-tarball.sh "${{ needs.meta.outputs.version }}" ${{ matrix.arch }} AppDir dist
+        run: |
+          sh desktop/packaging/make-tarball.sh "${{ needs.meta.outputs.version }}" ${{ matrix.arch }} AppDir dist
+          ls -l dist/*.tar.gz
 
       - uses: actions/upload-artifact@v4
         with:

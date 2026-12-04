@@ -130,8 +130,9 @@ Release notes are written from the commit messages (`feat(scope): ...`, `fix: ..
 The version is kept in `CMakeLists.txt` (`project(... VERSION x.y.z)`) and in `plasmoid/metadata.json` (`"Version"`),
 both the same. The app and the widget show it in Settings. Before tagging, bump both in one commit
 (`chore: release desktop vX.Y.Z`). The workflow stops before building anything when the tag does not match them, and
-`sh packaging/check-version.sh X.Y.Z` runs the same check locally. "Run workflow" on the `desktop` branch (Actions,
-Release Desktop) builds everything as artifacts with the files' version, without making a release, to try the pipeline.
+`sh packaging/check-version.sh X.Y.Z` runs the same check locally. To try a changed pipeline, push a nightly tag: a broken
+one is deleted together with its tag and made again. (The "Run workflow" button is not offered, GitHub shows it only for
+workflows on the default branch.)
 
 The widget package can also be made locally: `sh packaging/make-plasmoid.sh 0.2.0 dist`, then
 `kpackagetool6 -t Plasma/Applet -i dist/ChaosNoteViewer-plasmoid-0.2.0.plasmoid` (`-u` to upgrade). It never contains

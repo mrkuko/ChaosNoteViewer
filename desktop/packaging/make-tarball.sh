@@ -11,6 +11,9 @@ ARCH=${2:?arch x86_64|aarch64}
 APPDIR=$(cd "${3:?appdir}" && pwd)
 OUT=${4:-dist}
 case "$ARCH" in x86_64|aarch64) ;; *) echo "ARCH must be x86_64 or aarch64, not $ARCH" >&2; exit 1 ;; esac
+# OUTDIR is relative to where the script was started from, not to desktop/
+mkdir -p "$OUT"
+OUT=$(cd "$OUT" && pwd)
 cd "$(dirname "$0")/.."
 
 test -x "$APPDIR/usr/bin/chaosnoteviewer" || { echo "$APPDIR has no usr/bin/chaosnoteviewer" >&2; exit 1; }
@@ -28,7 +31,6 @@ cp ../LICENSE "$stage/$name/"
 chmod -R u+rw,go-w "$stage/$name"
 chmod 0644 "$stage/$name/chaosnoteviewer.desktop" "$stage/$name/chaosnoteviewer.png" "$stage/$name/LICENSE"
 
-mkdir -p "$OUT"
-file="$(cd "$OUT" && pwd)/$name.tar.gz"
+file="$OUT/$name.tar.gz"
 tar -czf "$file" --owner=0 --group=0 -C "$stage" "$name"
 echo "$file"
