@@ -104,7 +104,9 @@ attaches them to a GitHub release.
 | `desktop-vX.Y.Z`, Z > 0 | nightly build, published at once as a pre-release |
 
 What it builds:
-- the Windows tray app as a zip (`ChaosNoteViewer-VERSION-windows-x64.zip`, the .exe with the Qt libraries)
+- the Windows tray app as an installer (`ChaosNoteViewer-VERSION-windows-x64.msi`, for the current user, no administrator
+  rights, made by `packaging/windows/make-msi.ps1` with WiX 5) and as a portable zip (`ChaosNoteViewer-VERSION-windows-x64.zip`),
+  both the .exe with the Qt libraries
 - the Linux tray app for x86_64 and ARM64 (Qt inside), each as an AppImage (`ChaosNoteViewer-VERSION-linux-x86_64.AppImage`),
   a portable archive (`ChaosNoteViewer-VERSION-linux-x86_64.tar.gz`) and `.deb`, `.rpm` and Arch packages that install the
   tray app and the widget together (`chaosnoteviewer_VERSION_amd64.deb` ...)

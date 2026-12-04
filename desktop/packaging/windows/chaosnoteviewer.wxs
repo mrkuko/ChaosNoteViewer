@@ -1,0 +1,48 @@
+<!--
+  The Windows installer (WiX 5), built by make-msi.ps1. Installs the tray app for the current user only, so no
+  administrator rights are needed:
+    %LOCALAPPDATA%\Programs\ChaosNoteViewer   the app with its Qt libraries (the files are listed in Files.wxs, which
+                                              make-msi.ps1 writes from the windeployqt folder)
+    Start menu                                "Chaos Note Viewer"
+  The notes are not part of it: the app keeps them in %APPDATA%\chaosnoteviewer, so uninstalling keeps them.
+  A newer version replaces the installed one (MajorUpgrade). UpgradeCode identifies the app across all versions:
+  never change it.
+-->
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
+  <Package Name="Chaos Note Viewer"
+           Manufacturer="mrkuko"
+           Version="$(var.Version)"
+           UpgradeCode="88AE39BC-A30C-467F-92D0-B6CE6860DAB2"
+           Scope="perUser"
+           Language="1033">
+
+    <MajorUpgrade DowngradeErrorMessage="A newer version of Chaos Note Viewer is already installed." />
+    <MediaTemplate EmbedCab="yes" CompressionLevel="high" />
+
+    <Icon Id="AppIcon" SourceFile="$(var.Icon)" />
+    <Property Id="ARPPRODUCTICON" Value="AppIcon" />
+    <Property Id="ARPURLINFOABOUT" Value="https://github.com/mrkuko/ChaosNoteViewer" />
+    <Property Id="ARPNOMODIFY" Value="1" />
+
+    <StandardDirectory Id="LocalAppDataFolder">
+      <Directory Id="ProgramsDir" Name="Programs">
+        <Directory Id="INSTALLFOLDER" Name="ChaosNoteViewer" />
+      </Directory>
+    </StandardDirectory>
+
+    <StandardDirectory Id="ProgramMenuFolder">
+      <Component Id="StartMenuShortcut">
+        <Shortcut Id="AppShortcut" Name="Chaos Note Viewer" Description="Notes with deadlines, in the tray"
+                  Target="[INSTALLFOLDER]chaosnoteviewer.exe" WorkingDirectory="INSTALLFOLDER" />
+        <!-- a shortcut in a per-user install needs a registry value as its key path -->
+        <RegistryValue Root="HKCU" Key="Software\ChaosNoteViewer" Name="StartMenuShortcut" Type="integer" Value="1"
+                       KeyPath="yes" />
+      </Component>
+    </StandardDirectory>
+
+    <Feature Id="Main">
+      <ComponentGroupRef Id="AppFiles" />
+      <ComponentRef Id="StartMenuShortcut" />
+    </Feature>
+  </Package>
+</Wix>

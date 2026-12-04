@@ -41,6 +41,7 @@ asset() {
     echo "$1"
 }
 WIN=$(asset 'ChaosNoteViewer-*-windows-x64.zip')
+MSI=$(asset 'ChaosNoteViewer-*-windows-x64.msi')
 PLA=$(asset 'ChaosNoteViewer-plasmoid-*.plasmoid')
 IMG_X=$(asset 'ChaosNoteViewer-*-linux-x86_64.AppImage');  IMG_A=$(asset 'ChaosNoteViewer-*-linux-aarch64.AppImage')
 TAR_X=$(asset 'ChaosNoteViewer-*-linux-x86_64.tar.gz');    TAR_A=$(asset 'ChaosNoteViewer-*-linux-aarch64.tar.gz')
@@ -67,7 +68,8 @@ cat <<E2
 | Arch Linux, EndeavourOS, Manjaro | \`$PKG_X\`<br>\`$PKG_A\` (ARM64) | \`sudo pacman -U chaosnoteviewer-*.pkg.tar.zst\` |
 | Any Linux, AppImage | \`$IMG_X\`<br>\`$IMG_A\` (ARM64) | \`chmod +x\` the file, then run it |
 | Any Linux, portable archive | \`$TAR_X\`<br>\`$TAR_A\` (ARM64) | unpack anywhere, run \`bin/chaosnoteviewer\` |
-| Windows 10/11 (64-bit) | \`$WIN\` | unzip anywhere, run \`chaosnoteviewer.exe\` |
+| Windows 10/11 (64-bit) | \`$MSI\` | double-click it |
+| Windows 10/11, portable | \`$WIN\` | unzip anywhere, run \`chaosnoteviewer.exe\` |
 | KDE Plasma 6 widget only | \`$PLA\` | \`kpackagetool6 -t Plasma/Applet -i $PLA\` |
 
 The Linux builds bring their own Qt and need glibc 2.35 or newer on x86_64 (Ubuntu 22.04, Debian 12, Fedora 36 and
@@ -84,8 +86,10 @@ the package: \`kpackagetool6 -t Plasma/Applet -r org.kde.plasma.chaosnoteviewer\
 
 **AppImage:** needs FUSE 2 (\`libfuse2\`). Without it, start it with \`--appimage-extract-and-run\`.
 
-**Windows:** the notes icon appears in the notification area. The app is not signed, so Windows may show "Windows
-protected your PC": More info, Run anyway.
+**Windows:** the installer puts the app in your user folder (\`%LOCALAPPDATA%\\Programs\\ChaosNoteViewer\`) and in the Start
+menu, without administrator rights. To update, run the newer installer, it replaces the old version. Uninstall it in
+Settings, Apps. Your notes stay in \`%APPDATA%\\chaosnoteviewer\` either way. The notes icon appears in the notification
+area. The app is not signed, so Windows may show "Windows protected your PC": More info, Run anyway.
 
 **Plasma widget only:** right-click the desktop or a panel, **Add or Manage Widgets**, **Get New**, **Install Widget
 From Local File...** and choose \`$PLA\`, or use the command in the table. Then find **Chaos Note Viewer** in Add or
