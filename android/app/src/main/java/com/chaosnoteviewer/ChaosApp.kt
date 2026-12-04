@@ -38,6 +38,8 @@ import kotlinx.coroutines.withTimeoutOrNull
 class ChaosApp : Application() {
     private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     val extrasPrefs by lazy { ExtrasPrefs(notes) }
+    // is a newer Android release out? (update/Updates.kt) Debug builds (the demo copy too) only check with "Check now".
+    val updates by lazy { com.chaosnoteviewer.update.Updates(notes, BuildConfig.VERSION_NAME) }
 
     @OptIn(FlowPreview::class)
     override fun onCreate() {
@@ -72,6 +74,16 @@ class ChaosApp : Application() {
         scheduler.startPushOnChange { extrasPrefs.backgroundSync() }
         // polling needs the main thread's lifecycle of the whole app (foreground = some screen is visible)
         android.os.Handler(mainLooper).post { scheduler.startForegroundPolling(ProcessLifecycleOwner.get().lifecycle) }
+        // the update check: the stored result at once, GitHub again when the app comes to the front a day later
+        val updatesLoaded = appScope.launch { runCatching { updates.load() } }
+        android.os.Handler(mainLooper).post {
+            ProcessLifecycleOwner.get().lifecycle.addObserver(object : androidx.lifecycle.DefaultLifecycleObserver {
+                override fun onStart(owner: androidx.lifecycle.LifecycleOwner) {
+                    if (BuildConfig.DEBUG) return
+                    appScope.launch { updatesLoaded.join(); runCatching { updates.checkIfDue() } }
+                }
+            })
+        }
     }
 
     private val restored = CompletableDeferred<Unit>()

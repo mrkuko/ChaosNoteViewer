@@ -84,6 +84,12 @@ import com.chaosnoteviewer.data.NoteFields
 import com.chaosnoteviewer.ui.linkify
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
+import android.content.Intent
+import android.net.Uri
+import androidx.compose.material3.TextButton
+import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.chaosnoteviewer.ui.UpdateViewModel
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -227,6 +233,7 @@ fun NotesListScreen(vm: NotesViewModel, syncVm: SyncViewModel, onOpenNote: (Stri
             },
         ) { padding ->
             Column(Modifier.padding(padding).fillMaxSize()) {
+                UpdateNotice()
                 if (tagBarShown)
                     TagFilterBar(state, onToggle = vm::toggleTagFilter, onInvert = vm::setTagInvert)
                 // a forced order is on: show it, a tap goes back to your own order
@@ -286,6 +293,33 @@ private val NoteFilter.iconName: String
 // the filter: off, a note needs all the chosen tags, on, notes with any of them are hidden. Like desktop
 // shared/TagFilterBar.qml.
 @OptIn(ExperimentalLayoutApi::class)
+// A newer version is out (update/Updates.kt): Open shows the release page with the APK, Later hides this version.
+@Composable
+private fun UpdateNotice() {
+    val vm: UpdateViewModel = viewModel(factory = UpdateViewModel.Factory)
+    val state by vm.state.collectAsStateWithLifecycle()
+    val update = state.update
+    if (!state.shown || update == null) return
+    val context = LocalContext.current
+    Surface(
+        color = MaterialTheme.colorScheme.secondaryContainer,
+        shape = MaterialTheme.shapes.medium,
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
+    ) {
+        Row(Modifier.padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                "Version ${update.version} is available",
+                color = MaterialTheme.colorScheme.onSecondaryContainer,
+                modifier = Modifier.weight(1f),
+            )
+            TextButton(onClick = {
+                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(update.url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            }) { Text("Open") }
+            TextButton(onClick = { vm.dismiss() }) { Text("Later") }
+        }
+    }
+}
+
 @Composable
 private fun TagFilterBar(state: ListState, onToggle: (String) -> Unit, onInvert: (Boolean) -> Unit) {
     Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {

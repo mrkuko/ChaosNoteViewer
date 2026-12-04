@@ -49,6 +49,13 @@ object StateKeys {
     const val STARS_PULLED = "stars_pulled"
     // the same for tags and pictures (NotesRepository.repairPulledFieldsOnce)
     const val TAGS_IMAGES_PULLED = "tags_images_pulled"
+    // the update check (update/Updates.kt), per device, the same names as on desktop: the switches ("0"/"1"), the time of
+    // the last successful check (ms), the release found then (JSON, "" = none) and the tag hidden with "Later"
+    const val UPDATE_CHECK = "update_check"
+    const val UPDATE_NIGHTLY = "update_nightly"
+    const val UPDATE_LAST_CHECK = "update_last_check"
+    const val UPDATE_FOUND = "update_found"
+    const val UPDATE_DISMISSED = "update_dismissed"
     // sync while the app is closed (WorkManager); on unless "0"
     const val BG_SYNC = "bg_sync"
 }

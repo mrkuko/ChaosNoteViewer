@@ -17,6 +17,8 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.chaosnoteviewer.extras.NotesWidgetReceiver
 import com.chaosnoteviewer.extras.Notifications
 import com.chaosnoteviewer.ui.ExtrasViewModel
+import com.chaosnoteviewer.ui.UpdateViewModel
+import com.chaosnoteviewer.BuildConfig
 import androidx.compose.foundation.layout.Arrangement
 import java.time.format.FormatStyle
 import java.time.format.DateTimeFormatter
@@ -109,6 +111,7 @@ fun SettingsScreen(vm: AccountViewModel, syncVm: SyncViewModel, onBack: () -> Un
                     else -> SignedOut(state, vm)
                 }
             }
+            UpdatesSection()
         }
     }
 }
@@ -499,10 +502,50 @@ private fun ExtrasSection() {
         }) { Text("Add the widget to the home screen") }
 }
 
+// ---- updates (update/Updates.kt): Android only tells and links, the APK is installed by the user ----
+
 @Composable
-private fun SwitchRow(title: String, text: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+private fun UpdatesSection() {
+    val vm: UpdateViewModel = viewModel(factory = UpdateViewModel.Factory)
+    val state by vm.state.collectAsStateWithLifecycle()
+
+    Text("Updates", style = MaterialTheme.typography.titleMedium)
+    SwitchRow(
+        title = "Check for a new version once a day",
+        text = "One request to GitHub. Nothing about you or your notes is sent.",
+        checked = state.check,
+        onChange = vm::setCheck,
+    )
+    SwitchRow(
+        title = "Include nightly builds",
+        text = "Test versions between the full releases, they may be rough around the edges.",
+        checked = state.nightly,
+        enabled = state.check,
+        onChange = vm::setNightly,
+    )
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        OutlinedButton(onClick = { vm.checkNow() }, enabled = !state.busy) { Text("Check now") }
+        if (state.busy) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+        val result = when (state.status) {
+            "newest" -> "This is the newest version."
+            "available" -> state.update?.let { "Version ${it.version} is available." } ?: ""
+            "failed" -> "Could not reach GitHub."
+            else -> ""
+        }
+        if (result.isNotEmpty())
+            Text(result, color = if (state.status == "failed") MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface)
+    }
+    Text(
+        "Version ${BuildConfig.VERSION_NAME}",
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+}
+
+@Composable
+private fun SwitchRow(title: String, text: String, checked: Boolean, enabled: Boolean = true, onChange: (Boolean) -> Unit) {
     Row(
-        Modifier.fillWidth().toggleable(value = checked, role = Role.Switch, onValueChange = onChange),
+        Modifier.fillWidth().toggleable(value = checked, enabled = enabled, role = Role.Switch, onValueChange = onChange),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
@@ -510,7 +553,7 @@ private fun SwitchRow(title: String, text: String, checked: Boolean, onChange: (
             Text(title)
             Text(text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        Switch(checked = checked, onCheckedChange = null)
+        Switch(checked = checked, onCheckedChange = null, enabled = enabled)
     }
 }
 

@@ -25,6 +25,10 @@ Needs Android 9 (API 28) or newer.
 - Sync soon after a change, every 30 s while the app is open, about every 15 minutes while it is closed, and as soon as the
   network is back after changes made offline.
 - Home screen widget and a morning reminder: one notification for every note that is due today or overdue, with a Done button.
+- Tells when a newer version is out: once a day, one request to GitHub (nothing about you or your notes is sent), a
+  notice in the notes list opens the release page with the APK. Settings, Updates turns it off, includes nightly builds
+  or checks right away. The rules are shared with the desktop app (`../core/updates/`). Debug builds only check with
+  Check now.
 
 ## Build and run
 
@@ -64,7 +68,8 @@ More about running, debugging and the emulator: `_NOTES.md`.
 ./gradlew connectedDebugAndroidTest    # on a phone or emulator: database, encryption, sync, notifications
 ```
 
-The encryption is checked against the vectors shared with the desktop app (`../core/crypto/vectors.json`).
+The encryption is checked against the vectors shared with the desktop app (`../core/crypto/vectors.json`). The update check runs the
+cases shared with the desktop app (`../core/updates/versions.json`).
 
 ## Releasing
 
