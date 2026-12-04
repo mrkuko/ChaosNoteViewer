@@ -74,7 +74,7 @@ jobs:
           $dir = "$env:LOCALAPPDATA\Programs\ChaosNoteViewer"
           if (-not (Test-Path "$dir\chaosnoteviewer.exe")) { throw "no $dir\chaosnoteviewer.exe" }
           if ((Get-Content "$dir\install-kind" -Raw).Trim() -ne 'msi') { throw 'install-kind is not msi' }
-          $apps = @(Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*' -ErrorAction SilentlyContinue |
+          $apps = @(Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Installer\UserData\*\Products\*\InstallProperties' -ErrorAction SilentlyContinue |
                     Where-Object DisplayName -eq 'Chaos Note Viewer')
           if ($apps.Count -ne 1 -or $apps[0].DisplayVersion -ne '0.0.1') { throw "installed: $($apps | Out-String)" }
           if (-not (Test-Path "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\Chaos Note Viewer.lnk")) { throw 'no Start menu entry' }
@@ -102,7 +102,7 @@ jobs:
           $deadline = (Get-Date).AddMinutes(4)
           do {
             Start-Sleep -Seconds 5
-            $apps = @(Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*' -ErrorAction SilentlyContinue |
+            $apps = @(Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Installer\UserData\*\Products\*\InstallProperties' -ErrorAction SilentlyContinue |
                       Where-Object DisplayName -eq 'Chaos Note Viewer')
             $restarted = Test-Path "$env:TEMP\updtest-restarted.txt"
           } until (($apps.Count -eq 1 -and $apps[0].DisplayVersion -eq '0.0.2' -and $restarted) -or (Get-Date) -gt $deadline)
@@ -132,7 +132,7 @@ jobs:
           $p = Start-Process msiexec -ArgumentList '/x', "`"$PWD\new\ChaosNoteViewer-0.0.2-windows-x64.msi`"", '/qn', '/l*v', "`"$PWD\uninstall.log`"" -Wait -PassThru
           if ($p.ExitCode -ne 0) { throw "msiexec /x failed with $($p.ExitCode)" }
           if (Test-Path "$dir\chaosnoteviewer.exe") { throw 'the program is still there' }
-          $apps = @(Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*' -ErrorAction SilentlyContinue |
+          $apps = @(Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Installer\UserData\*\Products\*\InstallProperties' -ErrorAction SilentlyContinue |
                     Where-Object DisplayName -eq 'Chaos Note Viewer')
           if ($apps.Count -ne 0) { throw 'still in Installed apps' }
           if (-not (Test-Path "$env:APPDATA\chaosnoteviewer")) { throw 'the notes folder was removed' }
