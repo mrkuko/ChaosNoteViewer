@@ -324,6 +324,31 @@ ApplicationWindow {
             }
         }
 
+        // ---- A newer version is out (the shared update check, see Settings) ----
+        Rectangle { visible: ctl.updateShown; Layout.fillWidth: true; implicitHeight: 1; color: Theme.border }
+        RowLayout {
+            visible: ctl.updateShown
+            Layout.fillWidth: true
+            Layout.leftMargin: Theme.large
+            Layout.rightMargin: Theme.small
+            spacing: Theme.small
+            Label {
+                Layout.fillWidth: true
+                elide: Text.ElideRight
+                color: Theme.accent
+                text: qsTr("Version %1 is available").arg(ctl.updateShown ? ctl.update.version : "")
+            }
+            TextButton {
+                text: qsTr("Open")
+                onClicked: Qt.openUrlExternally(ctl.update.url)
+            }
+            TextButton {
+                quiet: true
+                text: qsTr("Later")
+                onClicked: ctl.dismissUpdate()
+            }
+        }
+
         // ---- Footer: account status and sync state ----
         Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: Theme.border }
 

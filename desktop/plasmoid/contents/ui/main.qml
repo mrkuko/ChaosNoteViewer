@@ -40,6 +40,7 @@ PlasmoidItem {
         id: ctl
         active: root.expanded
         entropy: root.osRandom
+        appVersion: Plasmoid.metaData.version
     }
 
     // QML has no secure random numbers: ask the operating system for n random bytes.
@@ -1226,6 +1227,60 @@ PlasmoidItem {
                             }
                             Item { Layout.fillHeight: true }
 
+                            // ---- Updates: the shared check for a newer release (core/updates/README.md) ----
+                            Kirigami.Heading {
+                                Layout.margins: Kirigami.Units.largeSpacing
+                                Layout.bottomMargin: 0
+                                level: 4
+                                text: i18n("Updates")
+                            }
+                            ColumnLayout {
+                                Layout.fillWidth: true
+                                Layout.leftMargin: Kirigami.Units.largeSpacing
+                                Layout.rightMargin: Kirigami.Units.largeSpacing
+                                spacing: Kirigami.Units.smallSpacing
+
+                                PlasmaComponents3.CheckBox {
+                                    text: i18n("Check for a new version once a day")
+                                    checked: ctl.updateCheck
+                                    onToggled: ctl.setUpdateCheck(checked)
+                                }
+                                PlasmaComponents3.CheckBox {
+                                    text: i18n("Include nightly builds")
+                                    enabled: ctl.updateCheck
+                                    checked: ctl.updateNightly
+                                    onToggled: ctl.setUpdateNightly(checked)
+                                }
+                                PlasmaComponents3.Label {
+                                    Layout.fillWidth: true
+                                    wrapMode: Text.Wrap
+                                    opacity: 0.7
+                                    text: i18n("One request to GitHub. Nothing about you or your notes is sent.")
+                                }
+                                RowLayout {
+                                    spacing: Kirigami.Units.smallSpacing
+                                    TextButton {
+                                        text: i18n("Check now")
+                                        enabled: !ctl.updateBusy
+                                        onClicked: ctl.checkUpdates(true)
+                                    }
+                                    PlasmaComponents3.BusyIndicator {
+                                        running: ctl.updateBusy
+                                        visible: ctl.updateBusy
+                                        Layout.preferredHeight: Kirigami.Units.iconSizes.smallMedium
+                                        Layout.preferredWidth: Kirigami.Units.iconSizes.smallMedium
+                                    }
+                                    PlasmaComponents3.Label {
+                                        Layout.fillWidth: true
+                                        wrapMode: Text.Wrap
+                                        text: ctl.updateStatus === "newest" ? i18n("This is the newest version.")
+                                            : ctl.updateStatus === "available" && ctl.update !== null ? i18n("Version %1 is available.", ctl.update.version)
+                                            : ctl.updateStatus === "failed" ? i18n("Could not reach GitHub.")
+                                            : ""
+                                    }
+                                }
+                            }
+
                             // ---- the version of this widget (metadata.json) ----
                             PlasmaComponents3.Label {
                                 Layout.fillWidth: true
@@ -1257,6 +1312,31 @@ PlasmoidItem {
                             controller: ctl
                         }
                     }
+                }
+            }
+
+            // ---- A newer version is out (the shared update check, see Settings) ----
+            Kirigami.Separator { visible: ctl.updateShown; Layout.fillWidth: true }
+            RowLayout {
+                visible: ctl.updateShown
+                Layout.fillWidth: true
+                Layout.leftMargin: Kirigami.Units.largeSpacing
+                Layout.rightMargin: Kirigami.Units.smallSpacing
+                spacing: Kirigami.Units.smallSpacing
+                PlasmaComponents3.Label {
+                    Layout.fillWidth: true
+                    elide: Text.ElideRight
+                    color: Kirigami.Theme.highlightColor
+                    text: i18n("Version %1 is available", ctl.updateShown ? ctl.update.version : "")
+                }
+                TextButton {
+                    text: i18n("Open")
+                    onClicked: Qt.openUrlExternally(ctl.update.url)
+                }
+                TextButton {
+                    quiet: true
+                    text: i18n("Later")
+                    onClicked: ctl.dismissUpdate()
                 }
             }
 

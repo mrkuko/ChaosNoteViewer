@@ -5,12 +5,14 @@ import "Sync.js" as Sync
 import "KeyFlow.js" as KeyFlow
 import "FirebaseConfig.js" as FirebaseConfig
 import "SetupCode.js" as SetupCode
+import "Updates.js" as Updates
 
 // The whole non-visual part of the app, shared by every launcher (Plasma widget, Windows/Linux tray app):
 // notes, account (Firebase Auth), encryption key, sync. A launcher only provides
 //   active    true while the user is looking at the app (it polls faster then)
 //   entropy   function (n, callback) giving n random bytes from the operating system, callback(error, bytes).
 //             QML has no secure random numbers; each platform supplies its own, see the launchers.
+//   appVersion  the running version (tray app: Qt.application.version, widget: its metadata.json), for the update check
 // and binds its UI to the properties and functions below.
 Item {
     id: root
@@ -18,6 +20,7 @@ Item {
 
     property bool active: false
     property var entropy: null
+    property string appVersion: ""
 
     // texts with %1, %2: the launchers' i18n() is not available here
     function fmt(text) {
@@ -921,6 +924,85 @@ Item {
 
 
     // push soon after a change, merged into one sync when several changes come quickly
+    // ---- Update check (core/updates/README.md): is there a newer release on GitHub? ----
+    // At start and then every hour the last successful check is looked at, older than a day asks GitHub again.
+    // Settings and the result are kept on this device (sync_state update_*), not synced.
+    property bool updateCheck: true         // "Check for updates", on by default
+    property bool updateNightly: false      // "Include nightly builds"
+    property var update: null               // the release to offer: { tag, version, url, assets }, null = none
+    property string updateDismissed: ""     // the tag hidden with "Later"
+    property bool updateBusy: false
+    property string updateStatus: ""        // result of "Check now": "newest", "available", "failed"
+    readonly property bool updateShown: updateCheck && update !== null && update.tag !== updateDismissed
+
+    // a stored release is still worth offering (after an upgrade it no longer is)
+    function updateStillNewer(found) {
+        const running = Updates.parseVersion(appVersion)
+        const t = found ? Updates.parseTag(found.tag, Updates.PREFIX) : null
+        return running !== null && t !== null && (!t.nightly || updateNightly)
+            && Updates.compareVersions(t.version, running) > 0
+    }
+
+    // now = asked by the user ("Check now", a changed setting): goes to GitHub even within the day
+    function checkUpdates(now) {
+        if ((!updateCheck && !now) || updateBusy || Updates.parseVersion(appVersion) === null)
+            return
+        const last = Number(NoteStore.getState("update_last_check")) || 0
+        if (!now && Date.now() - last < Updates.DAY)
+            return
+        updateBusy = true
+        Updates.check(appVersion, updateNightly, function (error, found) {
+            updateBusy = false
+            if (error) {
+                if (now)
+                    updateStatus = "failed"
+                return
+            }
+            NoteStore.setState("update_last_check", String(Date.now()))
+            NoteStore.setState("update_found", found ? JSON.stringify(found) : "")
+            update = found
+            updateStatus = now ? (found ? "available" : "newest") : ""
+        })
+    }
+    function setUpdateCheck(on) {
+        updateCheck = on
+        updateStatus = ""
+        NoteStore.setState("update_check", on ? "1" : "0")
+        if (on)
+            checkUpdates(true)
+    }
+    function setUpdateNightly(on) {
+        updateNightly = on
+        NoteStore.setState("update_nightly", on ? "1" : "0")
+        if (update !== null && !updateStillNewer(update))
+            update = null
+        if (updateCheck)
+            checkUpdates(true)
+    }
+    // "Later": this version is not offered again, a newer one is
+    function dismissUpdate() {
+        if (update === null)
+            return
+        updateDismissed = update.tag
+        NoteStore.setState("update_dismissed", update.tag)
+    }
+    function loadUpdateState() {
+        updateCheck = NoteStore.getState("update_check") !== "0"
+        updateNightly = NoteStore.getState("update_nightly") === "1"
+        updateDismissed = NoteStore.getState("update_dismissed")
+        let found = null
+        try { found = JSON.parse(NoteStore.getState("update_found") || "null") } catch (e) { }
+        update = updateStillNewer(found) ? found : null
+    }
+
+    Timer {
+        id: updateTimer
+        interval: 60 * 60 * 1000
+        running: root.updateCheck
+        repeat: true
+        onTriggered: root.checkUpdates(false)
+    }
+
     Timer {
         id: pushTimer
         interval: 2000
@@ -963,5 +1045,7 @@ Item {
         loadSort()
         reload()
         restoreSession()
+        loadUpdateState()
+        checkUpdates(false)
     }
 }

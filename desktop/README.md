@@ -77,6 +77,14 @@ ChaCha20-Poly1305 (`Crypto.js`) before they are uploaded.
 - **Deleting** removes the note from the cloud for real, the local copy goes once the server confirmed.
   A device that still has a note deleted elsewhere shows it with a red dot: upload it again or delete it.
 
+### Update check
+
+Once a day the app and the widget ask GitHub whether a newer `desktop-v` release is out (`shared/Updates.js`, rules in
+`core/updates/README.md`). Only that request is sent, nothing about the user or the notes. A newer version shows
+"Version X is available" above the footer with a link to the release, "Later" hides it until the next version.
+Settings, Updates turns the check off, includes nightly builds or checks right away. `node tests/updates.mjs` runs
+the shared cases of `core/updates/versions.json` against `Updates.js`.
+
 ### Code layout: one app, two launchers
 
 All app logic is written once, in `shared/`: `AppController.qml` (notes, account, encryption key, sync, as

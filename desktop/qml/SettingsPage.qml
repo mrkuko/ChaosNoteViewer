@@ -531,6 +531,61 @@ ScrollView {
             }
         }
 
+        // ---- Updates: the shared check for a newer release (core/updates/README.md) ----
+        Label {
+            Layout.margins: Theme.large
+            Layout.bottomMargin: 0
+            font.pointSize: 12
+            font.bold: true
+            text: qsTr("Updates")
+        }
+        ColumnLayout {
+            Layout.fillWidth: true
+            Layout.leftMargin: Theme.large
+            Layout.rightMargin: Theme.large
+            spacing: Theme.small
+
+            CheckBox {
+                text: qsTr("Check for a new version once a day")
+                checked: ctl.updateCheck
+                onToggled: ctl.setUpdateCheck(checked)
+            }
+            CheckBox {
+                text: qsTr("Include nightly builds")
+                enabled: ctl.updateCheck
+                checked: ctl.updateNightly
+                onToggled: ctl.setUpdateNightly(checked)
+            }
+            Label {
+                Layout.fillWidth: true
+                wrapMode: Text.Wrap
+                opacity: 0.7
+                text: qsTr("One request to GitHub. Nothing about you or your notes is sent.")
+            }
+            RowLayout {
+                spacing: Theme.small
+                TextButton {
+                    text: qsTr("Check now")
+                    enabled: !ctl.updateBusy
+                    onClicked: ctl.checkUpdates(true)
+                }
+                BusyIndicator {
+                    running: ctl.updateBusy
+                    visible: ctl.updateBusy
+                    Layout.preferredHeight: Theme.iconMedium
+                    Layout.preferredWidth: Theme.iconMedium
+                }
+                Label {
+                    Layout.fillWidth: true
+                    wrapMode: Text.Wrap
+                    text: ctl.updateStatus === "newest" ? qsTr("This is the newest version.")
+                        : ctl.updateStatus === "available" && ctl.update !== null ? qsTr("Version %1 is available.").arg(ctl.update.version)
+                        : ctl.updateStatus === "failed" ? qsTr("Could not reach GitHub.")
+                        : ""
+                }
+            }
+        }
+
         // ---- the version of this app (CMakeLists.txt, set in src/main.cpp) ----
         Label {
             Layout.fillWidth: true

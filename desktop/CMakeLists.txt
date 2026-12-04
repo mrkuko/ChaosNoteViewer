@@ -41,7 +41,8 @@ set(SHARED_FILES
     shared/TagEditor.qml
     shared/TagFilterBar.qml
     shared/TagFlow.qml
-    shared/Sync.js)
+    shared/Sync.js
+    shared/Updates.js)
 foreach(f ${SHARED_FILES})
     get_filename_component(name ${f} NAME)
     set_source_files_properties(${f} PROPERTIES QT_RESOURCE_ALIAS ${name})
