@@ -41,9 +41,12 @@ asset() {
     echo "$1"
 }
 WIN=$(asset 'ChaosNoteViewer-*-windows-x64.zip')
-LIN=$(asset 'ChaosNoteViewer-*-linux-x86_64.AppImage')
-ARM=$(asset 'ChaosNoteViewer-*-linux-aarch64.AppImage')
 PLA=$(asset 'ChaosNoteViewer-plasmoid-*.plasmoid')
+IMG_X=$(asset 'ChaosNoteViewer-*-linux-x86_64.AppImage');  IMG_A=$(asset 'ChaosNoteViewer-*-linux-aarch64.AppImage')
+TAR_X=$(asset 'ChaosNoteViewer-*-linux-x86_64.tar.gz');    TAR_A=$(asset 'ChaosNoteViewer-*-linux-aarch64.tar.gz')
+DEB_X=$(asset 'chaosnoteviewer_*_amd64.deb');              DEB_A=$(asset 'chaosnoteviewer_*_arm64.deb')
+RPM_X=$(asset 'chaosnoteviewer-*.x86_64.rpm');             RPM_A=$(asset 'chaosnoteviewer-*.aarch64.rpm')
+PKG_X=$(asset 'chaosnoteviewer-*-x86_64.pkg.tar.zst');     PKG_A=$(asset 'chaosnoteviewer-*-aarch64.pkg.tar.zst')
 
 echo "Your notes with deadlines on your desktop: a tray app for Linux and Windows and a KDE Plasma 6 widget, with"
 echo "encrypted sync through your own Firebase project."
@@ -57,39 +60,37 @@ fi
 cat <<E2
 ## Downloads
 
-| System | File |
-|---|---|
-| Windows 10/11 (64-bit) | \`$WIN\` |
-| Linux, any distribution (x86_64, glibc 2.35+) | \`$LIN\` |
-| Linux, any distribution (ARM64, glibc 2.39+) | \`$ARM\` |
-| KDE Plasma 6 widget (panel or desktop) | \`$PLA\` |
+| System | File | Install |
+|---|---|---|
+| Debian, Ubuntu, Linux Mint | \`$DEB_X\`<br>\`$DEB_A\` (ARM64) | \`sudo apt install ./chaosnoteviewer_*.deb\` |
+| Fedora | \`$RPM_X\`<br>\`$RPM_A\` (ARM64) | \`sudo dnf install ./chaosnoteviewer-*.rpm\` |
+| Arch Linux, EndeavourOS, Manjaro | \`$PKG_X\`<br>\`$PKG_A\` (ARM64) | \`sudo pacman -U chaosnoteviewer-*.pkg.tar.zst\` |
+| Any Linux, AppImage | \`$IMG_X\`<br>\`$IMG_A\` (ARM64) | \`chmod +x\` the file, then run it |
+| Any Linux, portable archive | \`$TAR_X\`<br>\`$TAR_A\` (ARM64) | unpack anywhere, run \`bin/chaosnoteviewer\` |
+| Windows 10/11 (64-bit) | \`$WIN\` | unzip anywhere, run \`chaosnoteviewer.exe\` |
+| KDE Plasma 6 widget only | \`$PLA\` | \`kpackagetool6 -t Plasma/Applet -i $PLA\` |
 
-Checksums are in \`SHA256SUMS\`. Everything works without an account; to sync, the app asks for your own Firebase
-project on first start, see the [README](https://github.com/$REPO#sync-with-your-own-firebase-project).
+The Linux builds bring their own Qt and need glibc 2.35 or newer on x86_64 (Ubuntu 22.04, Debian 12, Fedora 36 and
+later) and glibc 2.39 or newer on ARM64 (Ubuntu 24.04, Debian 13). Checksums are in \`SHA256SUMS\`. Everything works
+without an account. To sync, the app asks for your own Firebase project on first start, see the
+[README](https://github.com/$REPO#sync-with-your-own-firebase-project).
 
 ## Install
 
-**Windows:** unzip the file anywhere and run \`chaosnoteviewer.exe\`; the notes icon appears in the notification area.
-The app is not signed, so Windows may show "Windows protected your PC": More info, Run anyway.
+**Linux packages** (.deb, .rpm, Arch) install the tray app (Chaos Note Viewer in the application menu) and the Plasma
+widget for every user. To update, install the newer package the same way. Plasma loads the new widget after you log out
+and in again. If you installed the widget earlier from a \`.plasmoid\` file, remove that copy first, it hides the one from
+the package: \`kpackagetool6 -t Plasma/Applet -r org.kde.plasma.chaosnoteviewer\`
 
-**Linux tray app:** make the AppImage executable and run it:
+**AppImage:** needs FUSE 2 (\`libfuse2\`). Without it, start it with \`--appimage-extract-and-run\`.
 
-\`\`\`sh
-chmod +x $LIN
-./$LIN
-\`\`\`
+**Windows:** the notes icon appears in the notification area. The app is not signed, so Windows may show "Windows
+protected your PC": More info, Run anyway.
 
-It needs FUSE 2 (\`libfuse2\`); without it, run it with \`--appimage-extract-and-run\`.
-
-**KDE Plasma widget:** the \`.plasmoid\` file is the whole widget. Either
-
-- right-click the desktop or a panel, **Add or Manage Widgets**, **Get New**, **Install Widget From Local File...**,
-  choose \`$PLA\`; or
-- in a terminal: \`kpackagetool6 -t Plasma/Applet -i $PLA\`
-
-Then find **Chaos Note Viewer** in Add or Manage Widgets and drag it onto a panel or the desktop.
-To update an installed widget: \`kpackagetool6 -t Plasma/Applet -u $PLA\`, then log out and in again (or run
-\`systemctl --user restart plasma-plasmashell.service\`). To remove it: \`kpackagetool6 -t Plasma/Applet -r org.kde.plasma.chaosnoteviewer\`.
+**Plasma widget only:** right-click the desktop or a panel, **Add or Manage Widgets**, **Get New**, **Install Widget
+From Local File...** and choose \`$PLA\`, or use the command in the table. Then find **Chaos Note Viewer** in Add or
+Manage Widgets and drag it onto a panel or the desktop. To update it: \`kpackagetool6 -t Plasma/Applet -u $PLA\`, then
+log out and in again. To remove it: \`kpackagetool6 -t Plasma/Applet -r org.kde.plasma.chaosnoteviewer\`
 
 ## What's new
 

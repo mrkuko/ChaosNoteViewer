@@ -1,8 +1,8 @@
 name: Release Desktop
 run-name: Release ${{ github.ref_name }}
 
-# Push a tag like desktop-v0.1.0 (on the desktop branch) to build the Windows zip, the Linux AppImages and the Plasma
-# widget and attach them to a GitHub release.
+# Push a tag like desktop-v0.1.0 (on the desktop branch) to build the Windows zip, the Linux AppImages, portable tar.gz
+# archives and .deb/.rpm/Arch packages (x86_64 and aarch64) and the Plasma widget and attach them to a GitHub release.
 #   desktop-vX.Y.0   full release, created as a DRAFT: review the notes, then publish it
 #   desktop-vX.Y.Z   (Z > 0) nightly build: published at once as a pre-release
 # "Run workflow" (workflow_dispatch) on the desktop branch builds everything as artifacts and makes no release: use it to
@@ -125,10 +125,50 @@ jobs:
           mkdir dist
           mv Chaos_Note_Viewer*.AppImage "dist/ChaosNoteViewer-$VERSION-linux-${{ matrix.arch }}.AppImage"
 
+      # the same AppDir as a portable archive, also the input of the packages job
+      - name: tar.gz
+        run: sh desktop/packaging/make-tarball.sh "${{ needs.meta.outputs.version }}" ${{ matrix.arch }} AppDir dist
+
       - uses: actions/upload-artifact@v4
         with:
           name: linux-${{ matrix.arch }}
-          path: dist/*.AppImage
+          path: |
+            dist/*.AppImage
+            dist/*.tar.gz
+          if-no-files-found: error
+
+  # .deb, .rpm and Arch package from the tar.gz and the widget (packaging/nfpm.yaml). nfpm runs from its Docker image and
+  # makes packages for any CPU, so both run on the same x86_64 runner.
+  packages:
+    needs: [meta, plasmoid, linux]
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: [x86_64, aarch64]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: linux-${{ matrix.arch }}
+          path: in
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: plasmoid
+          path: in
+
+      - name: Build the packages
+        run: |
+          sh desktop/packaging/build-packages.sh "${{ needs.meta.outputs.version }}" ${{ matrix.arch }} \
+            in/ChaosNoteViewer-*-linux-${{ matrix.arch }}.tar.gz in/ChaosNoteViewer-plasmoid-*.plasmoid dist
+          ls -l dist
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: packages-${{ matrix.arch }}
+          path: dist/*
           if-no-files-found: error
 
   # the tray app for Windows: the .exe and the Qt libraries it needs, as a zip
@@ -180,7 +220,7 @@ jobs:
           if-no-files-found: error
 
   release:
-    needs: [meta, plasmoid, linux, windows]
+    needs: [meta, plasmoid, linux, packages, windows]
     if: startsWith(github.ref, 'refs/tags/')
     runs-on: ubuntu-latest
     steps:
@@ -195,8 +235,12 @@ jobs:
 
       - name: Checksums and release notes
         run: |
-          for f in 'ChaosNoteViewer-*-windows-x64.zip' 'ChaosNoteViewer-*-linux-x86_64.AppImage' \
-                   'ChaosNoteViewer-*-linux-aarch64.AppImage' 'ChaosNoteViewer-plasmoid-*.plasmoid'; do
+          for f in 'ChaosNoteViewer-*-windows-x64.zip' 'ChaosNoteViewer-plasmoid-*.plasmoid' \
+                   'ChaosNoteViewer-*-linux-x86_64.AppImage' 'ChaosNoteViewer-*-linux-aarch64.AppImage' \
+                   'ChaosNoteViewer-*-linux-x86_64.tar.gz' 'ChaosNoteViewer-*-linux-aarch64.tar.gz' \
+                   'chaosnoteviewer_*_amd64.deb' 'chaosnoteviewer_*_arm64.deb' \
+                   'chaosnoteviewer-*.x86_64.rpm' 'chaosnoteviewer-*.aarch64.rpm' \
+                   'chaosnoteviewer-*-x86_64.pkg.tar.zst' 'chaosnoteviewer-*-aarch64.pkg.tar.zst'; do
             ls dist/$f >/dev/null 2>&1 || { echo "::error::$f is missing, nothing was published."; exit 1; }
           done
           cd dist && sha256sum * > SHA256SUMS && cat SHA256SUMS && cd ..

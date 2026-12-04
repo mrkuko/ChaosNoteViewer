@@ -103,10 +103,17 @@ attaches them to a GitHub release.
 | `desktop-vX.Y.0` | full release, created as a draft |
 | `desktop-vX.Y.Z`, Z > 0 | nightly build, published at once as a pre-release |
 
-What it builds: the Windows tray app as a zip (`ChaosNoteViewer-VERSION-windows-x64.zip`, the .exe with the Qt
-libraries), the Linux tray app as an AppImage for x86_64 and ARM64 (`ChaosNoteViewer-VERSION-linux-x86_64.AppImage`, `...-linux-aarch64.AppImage`, Qt inside) and the
-Plasma widget as one installable file (`ChaosNoteViewer-plasmoid-VERSION.plasmoid`), plus `SHA256SUMS`. Nothing is
-signed and no Firebase key is built in: every user enters their own project in the app. No repository secrets are needed.
+What it builds:
+- the Windows tray app as a zip (`ChaosNoteViewer-VERSION-windows-x64.zip`, the .exe with the Qt libraries)
+- the Linux tray app for x86_64 and ARM64 (Qt inside), each as an AppImage (`ChaosNoteViewer-VERSION-linux-x86_64.AppImage`),
+  a portable archive (`ChaosNoteViewer-VERSION-linux-x86_64.tar.gz`) and `.deb`, `.rpm` and Arch packages that install the
+  tray app and the widget together (`chaosnoteviewer_VERSION_amd64.deb` ...)
+- the Plasma widget as one installable file (`ChaosNoteViewer-plasmoid-VERSION.plasmoid`)
+- `SHA256SUMS`
+
+Nothing is signed and no Firebase key is built in: every user enters their own project in the app. No repository secrets
+are needed. The release job stops when one of these files is missing.
+
 Release notes are written from the commit messages (`feat(scope): ...`, `fix: ...`) by
 `.github/scripts/release-notes-desktop.sh`.
 
