@@ -69,6 +69,14 @@
 
 - **Android app** with a home screen widget of your open notes.
 - **KDE Plasma widget** and a **tray app** for Linux and Windows that pops up above the tray icon.
+- **Packages for your system.** `.deb`, `.rpm` and Arch packages (x86_64 and ARM64) that install the tray app and the
+  Plasma widget together, an AppImage, a Windows installer, and portable archives.
+- **Updates.** Once a day the apps ask GitHub whether a newer version is out. The tray app installed from a Linux
+  package, the AppImage and the Windows installer then update themselves: the new version is downloaded and checked in
+  the background, one click installs it the same way the app was installed (your package manager asks for your
+  password) and restarts the app. The Plasma widget, the portable builds and Android show the new version with a link
+  to its release, so you choose when and how to update. Only that one request is sent, nothing about you or your notes.
+  Settings turns it off or adds the nightly builds.
 
 ## Screenshots
 
@@ -128,12 +136,31 @@ The tray app and the Plasma widget share one interface.
 
 ## Get it
 
-| Client | Where |
-|---|---|
-| Android 9 or newer | APK in the [Android releases](../../releases?q=android-v&expanded=true) (tags `android-v*`), source on the [`android`](../../tree/android/android) branch |
-| Windows, Linux (AppImage, x86_64 and ARM64), KDE Plasma 6 widget | zip, AppImage and `.plasmoid` in the [desktop releases](../../releases?q=desktop-v&expanded=true) (tags `desktop-v*`), source and build instructions on the [`desktop`](../../tree/desktop/desktop) branch |
+The files are in the [desktop releases](../../releases?q=desktop-v&expanded=true) (tags `desktop-v*`) and the
+[Android releases](../../releases?q=android-v&expanded=true) (tags `android-v*`). Each release lists its exact file
+names. ARM64 files are next to the x86_64 ones.
 
-Each release lists its files and how to install them.
+| System | File | Install |
+|---|---|---|
+| Debian, Ubuntu, Linux Mint | `chaosnoteviewer_VERSION_amd64.deb` | `sudo apt install ./chaosnoteviewer_*.deb` |
+| Fedora | `chaosnoteviewer-VERSION-1.x86_64.rpm` | `sudo dnf install ./chaosnoteviewer-*.rpm` |
+| Arch Linux, EndeavourOS, Manjaro | `chaosnoteviewer-VERSION-1-x86_64.pkg.tar.zst` | `sudo pacman -U chaosnoteviewer-*.pkg.tar.zst` |
+| Any Linux, AppImage | `ChaosNoteViewer-VERSION-linux-x86_64.AppImage` | `chmod +x` the file, then run it |
+| Any Linux, portable | `ChaosNoteViewer-VERSION-linux-x86_64.tar.gz` | unpack anywhere, run `bin/chaosnoteviewer` |
+| Windows 10/11 | `ChaosNoteViewer-VERSION-windows-x64.msi` | double-click it (no administrator rights needed) |
+| Windows, portable | `ChaosNoteViewer-VERSION-windows-x64.zip` | unzip anywhere, run `chaosnoteviewer.exe` |
+| KDE Plasma 6 widget only | `ChaosNoteViewer-plasmoid-VERSION.plasmoid` | `kpackagetool6 -t Plasma/Applet -i ChaosNoteViewer-plasmoid-*.plasmoid` |
+| Android 9 or newer | `ChaosNoteViewer-VERSION.apk` | open it on the phone and allow the install |
+
+The Linux packages also install the Plasma widget for every user, so you get the tray app and the widget in one go.
+If you installed the widget before from a `.plasmoid` file, remove that copy first
+(`kpackagetool6 -t Plasma/Applet -r org.kde.plasma.chaosnoteviewer`), it would hide the one from the package. The
+Linux builds need glibc 2.35 or newer on x86_64 (Ubuntu 22.04, Debian 12, Fedora 36 and later) and 2.39 or newer on
+ARM64. Nothing is signed, so Windows may show "Windows protected your PC": More info, Run anyway. Checksums of every
+release are in its `SHA256SUMS`.
+
+The source and the build instructions are on the [`desktop`](../../tree/desktop/desktop) and
+[`android`](../../tree/android/android) branches.
 
 ## Sync with your own Firebase project
 
@@ -188,7 +215,7 @@ flowchart LR
     android["android<br/>Kotlin, Jetpack Compose"]
     desktop["desktop<br/>Qt 6 tray app,<br/>Plasma 6 widget"]
     ra["android-vX.Y.Z<br/>APK, AAB"]
-    rd["desktop-vX.Y.Z<br/>Windows zip, AppImages,<br/>.plasmoid"]
+    rd["desktop-vX.Y.Z<br/>Windows installer and zip,<br/>.deb, .rpm, Arch packages,<br/>AppImages, .plasmoid"]
     main -- "cascade<br/>(on every push)" --> android
     main -- "cascade<br/>(on every push)" --> desktop
     android -- "tag" --> ra
@@ -214,13 +241,14 @@ flowchart LR
   ([conventional commits](https://www.conventionalcommits.org/): `feat(scope): ...`, `fix: ...`).
 - **Every client is checked against the contract:** the encryption test vectors in [core/crypto/](core/crypto/), the
   migrations in [core/storage/migrations/](core/storage/migrations/), the Firestore rules tests in
-  [core/firebase/](core/firebase/).
+  [core/firebase/](core/firebase/), the update check cases in [core/updates/](core/updates/).
 
 What `main` itself holds:
 
 - [core/firebase/](core/firebase/): Firestore security rules, their tests and the emulator setup
 - [core/storage/migrations/](core/storage/migrations/): the local database schema
 - [core/crypto/](core/crypto/): the encryption format, test vectors and the setup code
+- [core/updates/](core/updates/): how the apps find a newer release, with the test cases every client runs
 - [core/assets/](core/assets/): the logo and icons
 
 ## Contributing
