@@ -18,6 +18,9 @@ static QIcon appIcon()
 int main(int argc, char *argv[])
 {
     QApplication app(argc, argv);
+    // The name decides where the notes are kept (~/.local/share/chaosnoteviewer, %LOCALAPPDATA%\chaosnoteviewer).
+    // Without it Qt takes the name of the started file, which in the AppImage is "AppRun".
+    app.setApplicationName(QStringLiteral("chaosnoteviewer"));
     app.setApplicationVersion(QStringLiteral(CHAOS_VERSION));
     app.setQuitOnLastWindowClosed(false);
     app.setWindowIcon(appIcon());

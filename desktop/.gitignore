@@ -15,6 +15,9 @@ plasmoid/contents/ui/TagFlow.qml
 plasmoid/contents/ui/icons/
 firebase.local.json
 dist/
+# made by packaging/make-appdir.sh (and linuxdeploy, when it makes an AppImage)
+AppDir/
+*.AppImage
 
 # Garbage files and comments
 _*

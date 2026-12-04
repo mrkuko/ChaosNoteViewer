@@ -106,22 +106,22 @@ jobs:
           CHAOS_NO_LOCAL_CONFIG=1 cmake -S desktop -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH="$QT_ROOT"
           cmake --build build
 
+      # the AppDir (app + Qt libraries + the SQLite driver) is made by packaging/make-appdir.sh, then turned into the AppImage
       - name: AppImage
         env:
           VERSION: ${{ needs.meta.outputs.version }}
           QMAKE: ${{ env.QT_ROOT }}/bin/qmake
-          QML_SOURCES_PATHS: ${{ github.workspace }}/desktop/qml:${{ github.workspace }}/desktop/shared
-          EXTRA_QT_PLUGINS: sqldrivers;imageformats;iconengines
           LD_LIBRARY_PATH: ${{ env.QT_ROOT }}/lib
         run: |
           base=https://github.com/linuxdeploy
-          curl -fsSL -o linuxdeploy "$base/linuxdeploy/releases/download/continuous/linuxdeploy-${{ matrix.arch }}.AppImage"
-          curl -fsSL -o linuxdeploy-plugin-qt "$base/linuxdeploy-plugin-qt/releases/download/continuous/linuxdeploy-plugin-qt-${{ matrix.arch }}.AppImage"
-          chmod +x linuxdeploy linuxdeploy-plugin-qt
-          export APPIMAGE_EXTRACT_AND_RUN=1 PATH="$PWD:$PATH"
-          ./linuxdeploy --appdir AppDir -e build/chaosnoteviewer \
-            -d desktop/packaging/chaosnoteviewer.desktop -i desktop/packaging/chaosnoteviewer.png \
-            --plugin qt --output appimage
+          mkdir tools
+          curl -fsSL -o tools/linuxdeploy "$base/linuxdeploy/releases/download/continuous/linuxdeploy-${{ matrix.arch }}.AppImage"
+          curl -fsSL -o tools/linuxdeploy-plugin-qt "$base/linuxdeploy-plugin-qt/releases/download/continuous/linuxdeploy-plugin-qt-${{ matrix.arch }}.AppImage"
+          chmod +x tools/linuxdeploy tools/linuxdeploy-plugin-qt
+          export APPIMAGE_EXTRACT_AND_RUN=1 PATH="$PWD/tools:$PATH"
+          sh desktop/packaging/make-appdir.sh build AppDir
+          test -f AppDir/usr/plugins/sqldrivers/libqsqlite.so
+          linuxdeploy --appdir AppDir --output appimage
           mkdir dist
           mv Chaos_Note_Viewer*.AppImage "dist/ChaosNoteViewer-$VERSION-linux-${{ matrix.arch }}.AppImage"
 
