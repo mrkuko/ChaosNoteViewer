@@ -18,6 +18,7 @@ static QIcon appIcon()
 int main(int argc, char *argv[])
 {
     QApplication app(argc, argv);
+    app.setApplicationVersion(QStringLiteral(CHAOS_VERSION));
     app.setQuitOnLastWindowClosed(false);
     app.setWindowIcon(appIcon());
     QQuickStyle::setStyle("Basic");

@@ -530,5 +530,15 @@ ScrollView {
                 }
             }
         }
+
+        // ---- the version of this app (CMakeLists.txt, set in src/main.cpp) ----
+        Label {
+            Layout.fillWidth: true
+            Layout.leftMargin: Theme.large
+            Layout.rightMargin: Theme.large
+            Layout.bottomMargin: Theme.large
+            opacity: 0.7
+            text: qsTr("Version %1").arg(Qt.application.version)
+        }
     }
 }

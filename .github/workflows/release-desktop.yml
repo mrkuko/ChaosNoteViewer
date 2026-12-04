@@ -37,15 +37,22 @@ jobs:
             exit 1
           fi
 
+      # the version lives in desktop/CMakeLists.txt and desktop/plasmoid/metadata.json, a tag must match both
+      # (bump them in a commit "chore: release desktop vX.Y.Z" before tagging). A test run takes the files' version.
       - name: Version
         id: version
         run: |
           if [ "$GITHUB_REF_TYPE" != tag ]; then
-            echo "version=0.0.0" >> "$GITHUB_OUTPUT"; echo "kind=test" >> "$GITHUB_OUTPUT"; exit 0
+            ver=$(sh desktop/packaging/check-version.sh) || { echo "::error::The version files disagree."; exit 1; }
+            echo "version=$ver" >> "$GITHUB_OUTPUT"; echo "kind=test" >> "$GITHUB_OUTPUT"; exit 0
           fi
           ver=${GITHUB_REF_NAME#desktop-v}
           if ! echo "$ver" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$'; then
             echo "::error::The tag must look like desktop-v1.2.3, not $GITHUB_REF_NAME."
+            exit 1
+          fi
+          if ! msg=$(sh desktop/packaging/check-version.sh "$ver" 2>&1); then
+            echo "::error::$msg. Nothing was built."
             exit 1
           fi
           echo "version=$ver" >> "$GITHUB_OUTPUT"

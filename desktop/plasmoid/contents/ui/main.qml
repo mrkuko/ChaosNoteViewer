@@ -1226,6 +1226,16 @@ PlasmoidItem {
                             }
                             Item { Layout.fillHeight: true }
 
+                            // ---- the version of this widget (metadata.json) ----
+                            PlasmaComponents3.Label {
+                                Layout.fillWidth: true
+                                Layout.leftMargin: Kirigami.Units.largeSpacing
+                                Layout.rightMargin: Kirigami.Units.largeSpacing
+                                Layout.bottomMargin: Kirigami.Units.largeSpacing
+                                opacity: 0.7
+                                text: i18n("Version %1", Plasmoid.metaData.version)
+                            }
+
                             // the password never outlives a successful sign-in
                             Connections {
                                 target: ctl

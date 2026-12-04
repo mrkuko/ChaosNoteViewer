@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.21)
-project(ChaosNoteViewer VERSION 0.1.0 LANGUAGES CXX)
+project(ChaosNoteViewer VERSION 0.2.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -100,4 +100,6 @@ qt_add_qml_module(chaosnoteviewer
 )
 
 target_include_directories(chaosnoteviewer PRIVATE src)
+# the version of project() above, shown in Settings (Qt.application.version)
+target_compile_definitions(chaosnoteviewer PRIVATE CHAOS_VERSION="${PROJECT_VERSION}")
 target_link_libraries(chaosnoteviewer PRIVATE Qt6::Widgets Qt6::Quick Qt6::QuickControls2 Qt6::Sql)

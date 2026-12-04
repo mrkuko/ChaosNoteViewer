@@ -110,9 +110,12 @@ signed and no Firebase key is built in: every user enters their own project in t
 Release notes are written from the commit messages (`feat(scope): ...`, `fix: ...`) by
 `.github/scripts/release-notes-desktop.sh`.
 
-The version is the tag's. "Run workflow" on the `desktop` branch (Actions, Release Desktop) builds everything as
-artifacts without making a release, to try the pipeline.
+The version is kept in `CMakeLists.txt` (`project(... VERSION x.y.z)`) and in `plasmoid/metadata.json` (`"Version"`),
+both the same. The app and the widget show it in Settings. Before tagging, bump both in one commit
+(`chore: release desktop vX.Y.Z`). The workflow stops before building anything when the tag does not match them, and
+`sh packaging/check-version.sh X.Y.Z` runs the same check locally. "Run workflow" on the `desktop` branch (Actions,
+Release Desktop) builds everything as artifacts with the files' version, without making a release, to try the pipeline.
 
-The widget package can also be made locally: `sh packaging/make-plasmoid.sh 0.1.0 dist`, then
-`kpackagetool6 -t Plasma/Applet -i dist/ChaosNoteViewer-plasmoid-0.1.0.plasmoid` (`-u` to upgrade). It never contains
+The widget package can also be made locally: `sh packaging/make-plasmoid.sh 0.2.0 dist`, then
+`kpackagetool6 -t Plasma/Applet -i dist/ChaosNoteViewer-plasmoid-0.2.0.plasmoid` (`-u` to upgrade). It never contains
 the key of your own `firebase.local.json`.
