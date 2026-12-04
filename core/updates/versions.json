@@ -1,0 +1,168 @@
+{
+  "description": "Shared cases for the update check, see README.md. Every client runs them in its tests. reference.mjs is the reference implementation.",
+  "compare": [
+    { "a": "0.2.0", "b": "0.2.0", "result": 0 },
+    { "a": "0.2.0", "b": "0.3.0", "result": -1 },
+    { "a": "0.10.0", "b": "0.9.0", "result": 1 },
+    { "a": "1.0.0", "b": "0.99.99", "result": 1 },
+    { "a": "0.2.1", "b": "0.2.0", "result": 1 },
+    { "a": "2.0.10", "b": "2.0.9", "result": 1 }
+  ],
+  "parse": [
+    { "tag": "desktop-v0.3.0", "prefix": "desktop-v", "version": "0.3.0", "nightly": false },
+    { "tag": "desktop-v0.3.2", "prefix": "desktop-v", "version": "0.3.2", "nightly": true },
+    { "tag": "desktop-v0.4.0-alpha", "prefix": "desktop-v", "version": "0.4.0", "nightly": false },
+    { "tag": "desktop-v0.4.1-alpha", "prefix": "desktop-v", "version": "0.4.1", "nightly": true },
+    { "tag": "android-v0.3.0", "prefix": "desktop-v", "version": null },
+    { "tag": "desktop-v1.2", "prefix": "desktop-v", "version": null },
+    { "tag": "desktop-v1.2.x", "prefix": "desktop-v", "version": null },
+    { "tag": "v1.2.3", "prefix": "desktop-v", "version": null },
+    { "tag": "desktop-v01.2.3extra", "prefix": "desktop-v", "version": null }
+  ],
+  "pick": [
+    {
+      "name": "a newer full release is an update",
+      "prefix": "desktop-v", "current": "0.2.0", "nightly": false,
+      "releases": [
+        { "tag_name": "desktop-v0.3.0", "draft": false, "prerelease": false, "html_url": "https://github.com/mrkuko/ChaosNoteViewer/releases/tag/desktop-v0.3.0" },
+        { "tag_name": "desktop-v0.2.0", "draft": false, "prerelease": false, "html_url": "https://github.com/mrkuko/ChaosNoteViewer/releases/tag/desktop-v0.2.0" }
+      ],
+      "update": "desktop-v0.3.0"
+    },
+    {
+      "name": "the running version is the newest",
+      "prefix": "desktop-v", "current": "0.3.0", "nightly": false,
+      "releases": [
+        { "tag_name": "desktop-v0.3.0", "draft": false, "prerelease": false, "html_url": "x" },
+        { "tag_name": "desktop-v0.2.0", "draft": false, "prerelease": false, "html_url": "x" }
+      ],
+      "update": null
+    },
+    {
+      "name": "a draft never counts",
+      "prefix": "desktop-v", "current": "0.2.0", "nightly": true,
+      "releases": [
+        { "tag_name": "desktop-v0.3.0", "draft": true, "prerelease": false, "html_url": "x" }
+      ],
+      "update": null
+    },
+    {
+      "name": "the other product's releases are ignored",
+      "prefix": "desktop-v", "current": "0.2.0", "nightly": true,
+      "releases": [
+        { "tag_name": "android-v0.9.0", "draft": false, "prerelease": false, "html_url": "x" },
+        { "tag_name": "android-v0.8.1", "draft": false, "prerelease": true, "html_url": "x" }
+      ],
+      "update": null
+    },
+    {
+      "name": "a nightly is ignored with the switch off",
+      "prefix": "desktop-v", "current": "0.2.0", "nightly": false,
+      "releases": [
+        { "tag_name": "desktop-v0.2.1", "draft": false, "prerelease": true, "html_url": "x" }
+      ],
+      "update": null
+    },
+    {
+      "name": "a nightly is an update with the switch on",
+      "prefix": "desktop-v", "current": "0.2.0", "nightly": true,
+      "releases": [
+        { "tag_name": "desktop-v0.2.1", "draft": false, "prerelease": true, "html_url": "x" }
+      ],
+      "update": "desktop-v0.2.1"
+    },
+    {
+      "name": "the highest version wins, not the first or the newest in the list",
+      "prefix": "desktop-v", "current": "0.2.0", "nightly": true,
+      "releases": [
+        { "tag_name": "desktop-v0.2.3", "draft": false, "prerelease": true, "html_url": "x" },
+        { "tag_name": "desktop-v0.10.0", "draft": false, "prerelease": false, "html_url": "x" },
+        { "tag_name": "desktop-v0.9.0", "draft": false, "prerelease": false, "html_url": "x" }
+      ],
+      "update": "desktop-v0.10.0"
+    },
+    {
+      "name": "the nightly before a full release is not offered to someone on that release",
+      "prefix": "desktop-v", "current": "0.3.0", "nightly": true,
+      "releases": [
+        { "tag_name": "desktop-v0.3.0", "draft": false, "prerelease": false, "html_url": "x" },
+        { "tag_name": "desktop-v0.2.5", "draft": false, "prerelease": true, "html_url": "x" }
+      ],
+      "update": null
+    },
+    {
+      "name": "someone on a nightly gets the next full release with the switch off",
+      "prefix": "desktop-v", "current": "0.2.5", "nightly": false,
+      "releases": [
+        { "tag_name": "desktop-v0.3.0", "draft": false, "prerelease": false, "html_url": "x" },
+        { "tag_name": "desktop-v0.2.6", "draft": false, "prerelease": true, "html_url": "x" }
+      ],
+      "update": "desktop-v0.3.0"
+    },
+    {
+      "name": "the kind comes from the tag, not from the prerelease flag",
+      "prefix": "desktop-v", "current": "0.2.0", "nightly": false,
+      "releases": [
+        { "tag_name": "desktop-v0.2.1", "draft": false, "prerelease": false, "html_url": "x" }
+      ],
+      "update": null
+    },
+    {
+      "name": "a suffix is ignored for the comparison",
+      "prefix": "desktop-v", "current": "0.3.0", "nightly": false,
+      "releases": [
+        { "tag_name": "desktop-v0.4.0-alpha", "draft": false, "prerelease": false, "html_url": "x" }
+      ],
+      "update": "desktop-v0.4.0-alpha"
+    },
+    {
+      "name": "a running version that is not X.Y.Z never gets an update",
+      "prefix": "android-v", "current": "0.3.0-dev", "nightly": true,
+      "releases": [
+        { "tag_name": "android-v0.4.0", "draft": false, "prerelease": false, "html_url": "x" }
+      ],
+      "update": null
+    },
+    {
+      "name": "android releases for the android app",
+      "prefix": "android-v", "current": "0.2.0", "nightly": false,
+      "releases": [
+        { "tag_name": "desktop-v0.5.0", "draft": false, "prerelease": false, "html_url": "x" },
+        { "tag_name": "android-v0.3.0", "draft": false, "prerelease": false, "html_url": "x" }
+      ],
+      "update": "android-v0.3.0"
+    },
+    {
+      "name": "an empty list",
+      "prefix": "android-v", "current": "0.2.0", "nightly": true,
+      "releases": [],
+      "update": null
+    }
+  ],
+  "checksum": [
+    {
+      "name": "the line of the file is found",
+      "sums": "aaaa  ChaosNoteViewer-0.3.0-windows-x64.zip\n2c26b46b68ffc68ff99b453c1d30413413422d706483bfa0f98a5e886266e7ae  chaosnoteviewer_0.3.0_amd64.deb\n",
+      "file": "chaosnoteviewer_0.3.0_amd64.deb",
+      "sha256": "2c26b46b68ffc68ff99b453c1d30413413422d706483bfa0f98a5e886266e7ae"
+    },
+    {
+      "name": "upper case and a binary-mode star are accepted",
+      "sums": "2C26B46B68FFC68FF99B453C1D30413413422D706483BFA0F98A5E886266E7AE *chaosnoteviewer_0.3.0_amd64.deb\n",
+      "file": "chaosnoteviewer_0.3.0_amd64.deb",
+      "sha256": "2c26b46b68ffc68ff99b453c1d30413413422d706483bfa0f98a5e886266e7ae"
+    },
+    {
+      "name": "a missing file has no checksum",
+      "sums": "aaaa  something-else.deb\n",
+      "file": "chaosnoteviewer_0.3.0_amd64.deb",
+      "sha256": null
+    },
+    {
+      "name": "the name must match exactly, not as a suffix",
+      "sums": "2c26b46b68ffc68ff99b453c1d30413413422d706483bfa0f98a5e886266e7ae  old-chaosnoteviewer_0.3.0_amd64.deb\n",
+      "file": "chaosnoteviewer_0.3.0_amd64.deb",
+      "sha256": null
+    }
+  ]
+}
