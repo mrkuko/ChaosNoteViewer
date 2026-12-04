@@ -85,6 +85,15 @@ Once a day the app and the widget ask GitHub whether a newer `desktop-v` release
 Settings, Updates turns the check off, includes nightly builds or checks right away. `node tests/updates.mjs` runs
 the shared cases of `core/updates/versions.json` against `Updates.js`.
 
+The tray app installs the update itself when it came as a Linux package or an AppImage (`src/Updater.cpp`). How a copy
+was installed is written into `install-kind` next to the program when it is packaged (`deb`, `rpm`, `arch` by
+`packaging/build-packages.sh`, `appimage` by the release workflow). The portable `tar.gz` and builds from source have
+no such file and only link to the release. A copy that can update itself downloads the new file in the background and
+checks it against the release's `SHA256SUMS`, then offers "Update". The app freezes while it installs: a package goes
+through `pkexec` and the system's package tool (`apt-get`, `dnf`, `pacman`), an AppImage swaps its file in one step.
+"Click to restart" starts the new version. A package also updates the Plasma widget, which Plasma loads after it
+restarts (the app offers "Restart Plasma"). The widget itself only shows the notice with the link.
+
 ### Code layout: one app, two launchers
 
 All app logic is written once, in `shared/`: `AppController.qml` (notes, account, encryption key, sync, as

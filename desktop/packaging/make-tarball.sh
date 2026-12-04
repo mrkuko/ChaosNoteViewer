@@ -26,6 +26,8 @@ mkdir "$stage/$name"
 for d in "$APPDIR"/usr/*; do
     [ "$(basename "$d")" = share ] || cp -a "$d" "$stage/$name/"
 done
+# a portable copy can't update itself: no install-kind (the AppImage step writes one into the AppDir)
+rm -f "$stage/$name/bin/install-kind"
 cp packaging/chaosnoteviewer.desktop packaging/chaosnoteviewer.png "$stage/$name/"
 cp ../LICENSE "$stage/$name/"
 chmod -R u+rw,go-w "$stage/$name"

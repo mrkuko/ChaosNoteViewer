@@ -5,7 +5,7 @@ set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_AUTOMOC ON)
 
-find_package(Qt6 6.5 REQUIRED COMPONENTS Widgets Quick QuickControls2 Sql)
+find_package(Qt6 6.5 REQUIRED COMPONENTS Widgets Quick QuickControls2 Sql Network)
 qt_standard_project_setup(REQUIRES 6.5)
 qt_policy(SET QTP0004 NEW)
 
@@ -80,6 +80,8 @@ qt_add_qml_module(chaosnoteviewer
         src/NoteModel.cpp
         src/SecureRandom.h
         src/SecureRandom.cpp
+        src/Updater.h
+        src/Updater.cpp
     QML_FILES
         qml/Main.qml
         qml/CalendarPage.qml
@@ -103,4 +105,4 @@ qt_add_qml_module(chaosnoteviewer
 target_include_directories(chaosnoteviewer PRIVATE src)
 # the version of project() above, shown in Settings (Qt.application.version)
 target_compile_definitions(chaosnoteviewer PRIVATE CHAOS_VERSION="${PROJECT_VERSION}")
-target_link_libraries(chaosnoteviewer PRIVATE Qt6::Widgets Qt6::Quick Qt6::QuickControls2 Qt6::Sql)
+target_link_libraries(chaosnoteviewer PRIVATE Qt6::Widgets Qt6::Quick Qt6::QuickControls2 Qt6::Sql Qt6::Network)

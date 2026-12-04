@@ -122,6 +122,8 @@ jobs:
           export APPIMAGE_EXTRACT_AND_RUN=1 PATH="$PWD/tools:$PATH"
           sh desktop/packaging/make-appdir.sh build AppDir
           test -f AppDir/usr/plugins/sqldrivers/libqsqlite.so
+          # tells the app's updater that this copy is an AppImage (make-tarball.sh leaves it out of the tar.gz)
+          echo appimage > AppDir/usr/bin/install-kind
           linuxdeploy --appdir AppDir --output appimage
           mkdir dist
           mv Chaos_Note_Viewer*.AppImage "dist/ChaosNoteViewer-$VERSION-linux-${{ matrix.arch }}.AppImage"

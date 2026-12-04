@@ -37,6 +37,9 @@ grep -q "\"Version\": \"$VERSION\"" "$root/plasmoid/metadata.json" || { echo "$P
 # files from a checkout on a FAT/NTFS drive or with an odd umask: nothing in a package may be writable by others
 find "$root/plasmoid" -type d -exec chmod 0755 {} + && find "$root/plasmoid" -type f -exec chmod 0644 {} +
 chmod -R go-w "$root/opt"
+# how this copy was installed, read by the app's updater (src/Updater.cpp): written per format in the loop below
+printf 'deb\n' > "$root/opt/chaosnoteviewer/bin/install-kind"
+chmod 0644 "$root/opt/chaosnoteviewer/bin/install-kind"
 
 # every directory (0755) and file (its own mode, so libraries and programs stay executable and data files not) as its
 # own entry after `contents:`, the last key of nfpm.yaml
@@ -61,6 +64,8 @@ entries() {  # entries STAGED_DIR TARGET_DIR
 
 export VERSION NFPM_ARCH GLIBC_MIN
 for fmt in deb rpm archlinux; do
+    case $fmt in archlinux) kind=arch ;; *) kind=$fmt ;; esac
+    printf '%s\n' "$kind" > "$root/opt/chaosnoteviewer/bin/install-kind"
     if command -v nfpm >/dev/null 2>&1; then
         nfpm package -p "$fmt" -f "$root/nfpm.yaml" -t "$OUT/"
     else

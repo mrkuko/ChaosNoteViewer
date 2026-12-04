@@ -53,6 +53,32 @@ ApplicationWindow {
     }
     TextEdit { id: clipboard; visible: false }
 
+    // ---- Installing updates (src/Updater.cpp): a package or AppImage updates itself, other copies only link ----
+    Updater { id: updater }
+    readonly property bool selfUpdate: updater.kind !== ""
+    // the release the shared check offers, unless "Later" hid it: downloaded in the background right away
+    readonly property var offeredUpdate: ctl.updateShown ? ctl.update : null
+    onOfferedUpdateChanged: if (offeredUpdate !== null && selfUpdate) updater.prepare(offeredUpdate)
+    Component.onCompleted: if (offeredUpdate !== null && selfUpdate) updater.prepare(offeredUpdate)
+    // "Update" pressed while a sync runs: the install waits until it is done
+    property bool updateWaiting: false
+    function startUpdate() {
+        if (ctl.syncing) {
+            updateWaiting = true
+            return
+        }
+        updater.install()
+    }
+    Connections {
+        target: ctl
+        function onSyncingChanged() {
+            if (!ctl.syncing && root.updateWaiting) {
+                root.updateWaiting = false
+                updater.install()
+            }
+        }
+    }
+
     // the Basic style takes all its colors from the palette
     palette {
         window: Theme.bg
@@ -325,9 +351,13 @@ ApplicationWindow {
         }
 
         // ---- A newer version is out (the shared update check, see Settings) ----
-        Rectangle { visible: ctl.updateShown; Layout.fillWidth: true; implicitHeight: 1; color: Theme.border }
+        // A copy that updates itself shows it once the download is ready (or failed), the others at once with a link.
+        Rectangle { visible: updateBar.visible; Layout.fillWidth: true; implicitHeight: 1; color: Theme.border }
         RowLayout {
-            visible: ctl.updateShown
+            id: updateBar
+            readonly property bool canInstall: root.selfUpdate && updater.state === "ready"
+            readonly property bool failed: root.selfUpdate && updater.state === "failed"
+            visible: ctl.updateShown && (!root.selfUpdate || canInstall || failed)
             Layout.fillWidth: true
             Layout.leftMargin: Theme.large
             Layout.rightMargin: Theme.small
@@ -335,10 +365,23 @@ ApplicationWindow {
             Label {
                 Layout.fillWidth: true
                 elide: Text.ElideRight
-                color: Theme.accent
-                text: qsTr("Version %1 is available").arg(ctl.updateShown ? ctl.update.version : "")
+                color: updateBar.failed ? Theme.negative : Theme.accent
+                text: !ctl.updateShown ? ""
+                    : updateBar.canInstall ? qsTr("Version %1 is ready to install").arg(ctl.update.version)
+                    : updateBar.failed ? qsTr("Version %1: %2").arg(ctl.update.version).arg(updater.error)
+                    : qsTr("Version %1 is available").arg(ctl.update.version)
+                ToolTip.visible: updateBar.failed && failedHover.hovered
+                ToolTip.text: updater.error
+                HoverHandler { id: failedHover }
             }
             TextButton {
+                visible: updateBar.canInstall
+                primary: true
+                text: qsTr("Update")
+                onClicked: root.startUpdate()
+            }
+            TextButton {
+                visible: !updateBar.canInstall
                 text: qsTr("Open")
                 onClicked: Qt.openUrlExternally(ctl.update.url)
             }
@@ -457,4 +500,64 @@ ApplicationWindow {
     DetailPage { anchors.fill: parent; app: root; z: 8 }
     EditPage { anchors.fill: parent; app: root; z: 10 }
     ConfirmBox { anchors.fill: parent; app: root; z: 20 }
+
+    // While an update installs the app is frozen: the program and its libraries are being replaced on disk, so
+    // nothing new may be opened until the restart. A failed install unfreezes it again (the bar shows why).
+    Rectangle {
+        anchors.fill: parent
+        z: 30
+        visible: root.updateWaiting || updater.state === "installing" || updater.state === "done"
+        color: Theme.bg
+        MouseArea { anchors.fill: parent; hoverEnabled: true; acceptedButtons: Qt.AllButtons; onWheel: wheel => wheel.accepted = true }
+
+        ColumnLayout {
+            anchors.centerIn: parent
+            width: parent.width - Theme.large * 4
+            spacing: Theme.large
+
+            BusyIndicator {
+                Layout.alignment: Qt.AlignHCenter
+                running: updater.state !== "done"
+                visible: running
+            }
+            Label {
+                Layout.fillWidth: true
+                horizontalAlignment: Text.AlignHCenter
+                wrapMode: Text.Wrap
+                font.pointSize: 12
+                text: root.updateWaiting ? qsTr("Finishing the sync…")
+                    : updater.state === "done" ? qsTr("Version %1 is installed.").arg(updater.version)
+                    : qsTr("Installing version %1…").arg(updater.version)
+            }
+            Label {
+                Layout.fillWidth: true
+                horizontalAlignment: Text.AlignHCenter
+                wrapMode: Text.Wrap
+                opacity: 0.7
+                visible: updater.state === "installing" && updater.kind !== "appimage"
+                text: qsTr("Your system asks for your password.")
+            }
+            TextButton {
+                Layout.alignment: Qt.AlignHCenter
+                visible: updater.state === "done"
+                primary: true
+                text: qsTr("Click to restart")
+                onClicked: updater.restart()
+            }
+            Label {
+                Layout.fillWidth: true
+                horizontalAlignment: Text.AlignHCenter
+                wrapMode: Text.Wrap
+                opacity: 0.7
+                visible: updater.state === "done" && updater.packagedWidget
+                text: qsTr("The Plasma widget was updated too. Plasma loads it at the next login, or now:")
+            }
+            TextButton {
+                Layout.alignment: Qt.AlignHCenter
+                visible: updater.state === "done" && updater.packagedWidget
+                text: qsTr("Restart Plasma")
+                onClicked: updater.restartPlasma()
+            }
+        }
+    }
 }
